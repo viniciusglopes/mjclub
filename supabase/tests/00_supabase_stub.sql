@@ -26,3 +26,10 @@ $$;
 
 create role anon;
 create role authenticated;
+
+-- Como no Supabase: tudo que nasce em `public` já vem concedido a anon/authenticated.
+-- Precisa valer ANTES das migrations, para os `revoke` delas serem testados de verdade.
+grant usage on schema public to anon, authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated;
+alter default privileges in schema public grant execute on functions to anon, authenticated;
+grant usage on schema auth to anon, authenticated;

@@ -29,9 +29,8 @@ begin
   execute format('select count(*) from %I', tbl) into n;
   reset role;
   return n;
+exception when insufficient_privilege then
+  -- Tabela sem grant para o papel (revoke na migration): também é "não enxerga".
+  reset role;
+  return 0;
 end $$;
-
--- No Supabase esses privilégios já vêm concedidos a anon/authenticated.
--- Sem eles a consulta falharia por permissão e mascararia o teste de RLS.
-grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on all tables in schema public to anon, authenticated;
