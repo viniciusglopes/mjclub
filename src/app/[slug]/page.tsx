@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Badge, ButtonLink, Card, EmptyState } from "@/components/ui";
-import { getRepository } from "@/lib/db";
+import { getPlatform, getRepository } from "@/lib/db";
 import { formatBRL, formatPhone, onlyDigits } from "@/lib/format";
 import { priceFor } from "@/lib/pricing";
 import { clubName, requireTenant } from "@/lib/tenant";
@@ -16,11 +16,12 @@ export default async function BarbeariaHomePage({
   const base = `/${tenant.slug}`;
 
   const repo = getRepository(tenant.id);
-  const [services, staff, plans, partners] = await Promise.all([
+  const [services, staff, plans, partners, photos] = await Promise.all([
     repo.listServices(),
     repo.listStaff(),
     repo.listPlans(),
     repo.listPartners(),
+    getPlatform().listTenantPhotos(tenant.id),
   ]);
 
   // O plano em destaque é a régua da vitrine: mostramos "de/por" com ele.
@@ -62,6 +63,23 @@ export default async function BarbeariaHomePage({
 
         {tenant.address ? <p className="mt-6 text-sm text-muted">{tenant.address}</p> : null}
       </section>
+
+      {photos.length ? (
+        <section aria-label="Fotos da barbearia">
+          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+            {photos.map((url) => (
+              // eslint-disable-next-line @next/next/no-img-element -- bucket varia por ambiente
+              <img
+                key={url}
+                src={url}
+                alt={`Foto da ${tenant.name}`}
+                loading="lazy"
+                className="h-56 w-72 shrink-0 rounded-xl border border-line object-cover"
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section>
         <h2 className="text-2xl font-bold tracking-tight">Como funciona</h2>

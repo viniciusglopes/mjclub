@@ -11,7 +11,14 @@
     "test:db": "bash scripts/test-migrations.sh",
     "test:driver": "bash scripts/test-driver.sh",
     "check:remote": "tsx scripts/check-remote.ts",
-    "test:tenancy": "tsx scripts/tenancy.ts"
+    "test:tenancy": "tsx scripts/tenancy.ts",
+    "test:stack:sql": "bash scripts/stack-local.sh test",
+    "stack:up": "bash scripts/stack-local.sh up && tsx --env-file=.env.stack scripts/stack-seed.ts",
+    "stack:down": "bash scripts/stack-local.sh down",
+    "test:painel": "tsx --env-file=.env.stack scripts/painel-rls.ts",
+    "test:painel:rules": "tsx scripts/painel-rules.ts",
+    "test:painel:e2e": "tsx --env-file=.env.stack scripts/painel-e2e.ts",
+    "painel:criar-dono": "tsx scripts/criar-dono.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.5",
@@ -29,6 +36,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.3",
+    "playwright-core": "^1.49.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.12",
     "typescript": "^5"

@@ -15,6 +15,9 @@ export interface PlatformRepository {
   /** Barbearias ativas, para a vitrine da página do produto. */
   listTenants(): Promise<Tenant[]>;
 
+  /** URLs das fotos ativas, para o site da barbearia. */
+  listTenantPhotos(tenantId: string): Promise<string[]>;
+
   createLead(lead: NewLead): Promise<void>;
   /** Quantos interesses chegaram desde `sinceISO` pelo mesmo IP ou WhatsApp. */
   countRecentLeads(filter: {

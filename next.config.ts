@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
    */
   output: "standalone",
 
+  // Fotos da barbearia sobem por Server Action; o limite padrão é 1 MB. O bucket
+  // limita a 3 MB; a folga é da codificação do formulário.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
+
   async redirects() {
     return [
       {

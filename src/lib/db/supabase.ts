@@ -623,6 +623,22 @@ export class SupabasePlatform implements PlatformRepository {
     return rows.map(toTenant).filter((t: Tenant) => t.active);
   }
 
+  async listTenantPhotos(tenantId: string): Promise<string[]> {
+    const { data, error } = await this.db
+      .from("tenant_photos")
+      .select("url")
+      .eq("tenant_id", tenantId)
+      .eq("active", true)
+      .order("sort_order")
+      .order("created_at");
+    // Foto é enfeite: falha aqui (ou migration ainda não aplicada) não derruba o site.
+    if (error) {
+      console.error("[fotos]", error.message);
+      return [];
+    }
+    return (data ?? []).map((r: Row) => r.url);
+  }
+
   async createLead(lead: NewLead): Promise<void> {
     const { error } = await this.db.from("leads_barbearias").insert({
       nome_barbearia: lead.nomeBarbearia,

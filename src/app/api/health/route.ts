@@ -23,6 +23,9 @@ export function GET() {
           "barbearia ou no do parceiro vai falhar.",
       );
     }
+    if (activeDriver() === "supabase" && !process.env.SUPABASE_ANON_KEY) {
+      warnings.push("SUPABASE_ANON_KEY não definida: o login da equipe em /painel fica indisponível.");
+    }
     if (activeDriver() === "demo") {
       warnings.push(
         "Rodando com dados em memória: defina SUPABASE_URL e " +

@@ -147,6 +147,23 @@ teste:
 psql "$DATABASE_URL" -f supabase/seeds/demo_users.sql
 ```
 
+## Painel da barbearia (fase 2)
+
+`/painel` é o login da equipe (Supabase Auth, via `tenant_members`). As consultas usam a
+sessão do usuário, então a RLS vale de verdade. `/admin` e `/parceiro` seguem com Basic Auth.
+
+Teste com Postgres, GoTrue, PostgREST e Storage em containers próprios (Node 22):
+
+```bash
+npm run test:stack:sql    # migrations + supabase/tests em Postgres de container
+npm run stack:down
+npm run stack:up          # stack completa + dados de teste
+npm run test:painel       # isolamento e papéis com JWT real
+npm run build && bash scripts/stack-start-app.sh   # em outro terminal
+npm run test:painel:e2e   # navegador (CHROMIUM_PATH, PRINTS_DIR)
+npm run stack:down
+```
+
 ## Deploy
 
 O app roda como imagem Docker (`Dockerfile`, Next.js em modo standalone) e o

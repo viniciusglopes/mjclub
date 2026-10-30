@@ -1,3 +1,4 @@
+import { createServerClient } from "@supabase/ssr";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
@@ -9,11 +10,11 @@ import { NextResponse } from "next/server";
  * isso era inofensivo; com o site publicado, não. Até entrar o login por OTP
  * (docs/ARCHITECTURE.md §7), estes caminhos ficam atrás de usuário e senha.
  *
- * Só cobre `/admin` e `/parceiro`. Landing, agendamento, clube e a área do
+ * Só cobre `/admin` e `/parceiro` (`/painel` tem login próprio). Landing, agendamento, clube e a área do
  * membro seguem abertos — é o produto.
  */
 export const config = {
-  matcher: ["/admin/:path*", "/parceiro/:path*"],
+  matcher: ["/admin/:path*", "/parceiro/:path*", "/painel/:path*"],
 };
 
 /**
@@ -76,7 +77,44 @@ function askForCredentials(): NextResponse {
   });
 }
 
+/**
+ * `/painel` não usa Basic Auth: é o login da equipe. Aqui só se renova o token
+ * (Server Component não grava cookie) e se manda para a tela de entrada quem não
+ * tem sessão. Quem confere de verdade é `requirePanel`, com `getUser`, e a RLS.
+ */
+async function panelSession(request: NextRequest): Promise<NextResponse> {
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_ANON_KEY;
+  if (!url || !key) return NextResponse.next();
+
+  let response = NextResponse.next({ request });
+  const supabase = createServerClient(url, key, {
+    cookieOptions: {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: request.headers.get("x-forwarded-proto") === "https",
+      path: "/",
+    },
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (list) => {
+        list.forEach(({ name, value }) => request.cookies.set(name, value));
+        response = NextResponse.next({ request });
+        list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+      },
+    },
+  });
+
+  const { data } = await supabase.auth.getSession();
+  if (!data.session && request.nextUrl.pathname !== "/painel/entrar") {
+    return NextResponse.redirect(new URL("/painel/entrar", request.url));
+  }
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/painel")) return panelSession(request);
+
   const user = process.env.MJCLUB_ADMIN_USER;
   const password = process.env.MJCLUB_ADMIN_PASSWORD;
 

@@ -130,3 +130,15 @@ npm run check:remote                          # confere o banco de ponta a ponta
 - **Não há domínio de staging.** Um segundo recurso no Coolify apontando para a
   mesma branch, com outro subdomínio e outro projeto Supabase, resolve quando
   fizer falta.
+
+## Fase 2: login da equipe (`/painel`)
+
+Ordem, porque o site no ar usa o mesmo banco:
+
+1. Aplicar as migrations `20261030*` (só aditivas). Até lá o site antigo segue igual.
+2. Em Supabase › Authentication: desligar cadastro público (a equipe é criada pelo dono).
+3. Adicionar `SUPABASE_ANON_KEY` no Coolify e publicar.
+4. Criar o dono: `npx tsx --env-file=<arquivo> scripts/criar-dono.ts <slug> <email> "<nome>"`.
+
+⚠ Só libere para uso real com HTTPS. Em `http://` a senha viaja aberta e o cookie de
+sessão não pode ser `secure`.

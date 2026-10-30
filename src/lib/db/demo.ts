@@ -337,6 +337,10 @@ export class DemoRepository implements Repository {
 export class DemoPlatform implements PlatformRepository {
   constructor(private tenants: Tenant[] = seed.tenants) {}
 
+  async listTenantPhotos(): Promise<string[]> {
+    return [];
+  }
+
   async getTenantBySlug(slug: string): Promise<Tenant | null> {
     return this.tenants.find((t) => t.slug === slug && t.active) ?? null;
   }

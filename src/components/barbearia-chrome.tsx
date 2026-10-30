@@ -84,6 +84,9 @@ export function BarbeariaFooter({ tenant }: { tenant: Tenant }) {
           <Link href={`${base}/clube`} className="hover:text-gold">
             Clube
           </Link>
+          <Link href="/painel/entrar" prefetch={false} className="hover:text-gold">
+            Área da equipe
+          </Link>
           {legacy ? (
             <>
               <Link href="/parceiro" prefetch={false} className="hover:text-gold">
