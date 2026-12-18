@@ -44,7 +44,12 @@ export async function priceForPhone(
 
   const profile = await repo.getProfileByPhone(phone);
   const membership = profile ? await repo.getActiveMembership(profile.id) : null;
-  const plan = membership ? await repo.getPlan(membership.planId) : null;
+  // Plano lançado pela barbearia no painel também dá desconto. Só não tem o id da
+  // assinatura online, que é o que o agendamento guarda.
+  const client = membership ? null : await repo.findClient({ phone });
+  const counter = client?.customerId ? await repo.getCounterMembership(client.customerId) : null;
+  const planId = membership?.planId ?? counter?.planId;
+  const plan = planId ? await repo.getPlan(planId) : null;
 
   return {
     breakdown: priceFor(service, plan),

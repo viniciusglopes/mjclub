@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 
 import { Aviso, BotaoLink, Campo, Faixa, Titulo, classeBotao, classeCampo } from "@/components/site/ui";
+import { clienteLogado } from "@/lib/cliente-logado";
 import { getRepository } from "@/lib/db";
-import { formatBRL } from "@/lib/format";
+import { formatBRL, formatPhone } from "@/lib/format";
 import { clubName, requireTenant, resolveTenant } from "@/lib/tenant";
 
 import { subscribeToPlan } from "./actions";
@@ -34,6 +35,8 @@ export default async function ClubePage({ params, searchParams }: Props) {
   ]);
 
   const selected = plans.find((p) => p.id === sp.plano) ?? null;
+
+  const cliente = selected ? await clienteLogado(tenant) : null;
 
   return (
     <>
@@ -131,6 +134,7 @@ export default async function ClubePage({ params, searchParams }: Props) {
                 name="name"
                 required
                 autoComplete="name"
+                defaultValue={cliente?.fullName}
                 className={classeCampo}
                 placeholder="Nome e sobrenome"
               />
@@ -141,6 +145,7 @@ export default async function ClubePage({ params, searchParams }: Props) {
                 type="tel"
                 required
                 autoComplete="tel"
+                defaultValue={cliente?.phone ? formatPhone(cliente.phone) : undefined}
                 className={classeCampo}
                 placeholder="(11) 90000-0000"
               />

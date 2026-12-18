@@ -2,10 +2,11 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { Aviso, Campo, Faixa, classeBotao, classeCampo } from "@/components/site/ui";
-import { getAvailability } from "@/lib/booking";
+import { getAvailability, priceForPhone } from "@/lib/booking";
+import { clienteLogado } from "@/lib/cliente-logado";
 import { nextDates, todayInSP } from "@/lib/availability";
 import { getRepository } from "@/lib/db";
-import { formatBRL, formatDateLabel, formatDateTime } from "@/lib/format";
+import { formatBRL, formatDateLabel, formatDateTime, formatPhone } from "@/lib/format";
 import { priceFor } from "@/lib/pricing";
 import { requireTenant } from "@/lib/tenant";
 
@@ -86,6 +87,10 @@ export default async function AgendarPage({
   const dateISO = sp.data ?? todayInSP();
 
   const step = sp.horario && service && professional ? 3 : professional ? 2 : service ? 1 : 0;
+
+  const cliente = step === 3 ? await clienteLogado(tenant) : null;
+  const preco =
+    cliente?.phone && service ? await priceForPhone(tenant.id, service, cliente.phone) : null;
 
   return (
     <Faixa miolo="max-w-4xl! py-10! sm:py-14!">
@@ -191,15 +196,23 @@ export default async function AgendarPage({
             <input type="hidden" name="startsAt" value={sp.horario} />
 
             <Campo rotulo="Seu nome">
-              <input name="name" required autoComplete="name" className={classeCampo} placeholder="Nome e sobrenome" />
+              <input
+                name="name"
+                required
+                autoComplete="name"
+                defaultValue={cliente?.fullName}
+                className={classeCampo}
+                placeholder="Nome e sobrenome"
+              />
             </Campo>
 
-            <Campo rotulo="Celular com DDD" dica="Se você for do clube, o desconto entra automaticamente pelo telefone.">
+            <Campo rotulo="Celular com DDD" dica={preco?.plan ? undefined : "Se você for do clube, use o celular do seu cadastro."}>
               <input
                 name="phone"
                 required
                 type="tel"
                 autoComplete="tel"
+                defaultValue={cliente?.phone ? formatPhone(cliente.phone) : undefined}
                 className={classeCampo}
                 placeholder="(11) 90000-0000"
               />
@@ -213,9 +226,30 @@ export default async function AgendarPage({
               />
             </Campo>
 
-            <div className="flex items-baseline justify-between border-y-2 border-areia py-4">
-              <span className="text-fumo">Valor de tabela</span>
-              <span className="titulo text-2xl">{formatBRL(service.priceCents)}</span>
+            <div className="space-y-2 border-y-2 border-areia py-4">
+              {preco?.plan && preco.breakdown.discountCents > 0 ? (
+                <>
+                  <p className="flex items-baseline justify-between text-fumo">
+                    <span>Valor de tabela</span>
+                    <span className="line-through">{formatBRL(service.priceCents)}</span>
+                  </p>
+                  <p className="flex items-baseline justify-between">
+                    <span>Com o seu {preco.plan.name}</span>
+                    <span className="titulo text-2xl">{formatBRL(preco.breakdown.finalCents)}</span>
+                  </p>
+                </>
+              ) : (
+                <p className="flex items-baseline justify-between">
+                  <span className="text-fumo">Valor de tabela</span>
+                  <span className="titulo text-2xl">{formatBRL(service.priceCents)}</span>
+                </p>
+              )}
+              {preco?.plan && preco.breakdown.discountCents === 0 ? (
+                <p className="text-fumo">
+                  Você é do <strong className="text-tinta">{preco.plan.name}</strong>. O que já está
+                  incluso no plano é acertado na barbearia.
+                </p>
+              ) : null}
             </div>
 
             <button type="submit" className={classeBotao("tinta", "w-full text-lg")}>
