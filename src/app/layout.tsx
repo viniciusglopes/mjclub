@@ -10,15 +10,16 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.mjclub.com.br"),
   title: {
-    default: "MJCLUB — sistema para barbearias com clube de benefícios",
-    template: "%s · MJCLUB",
+    default: "MJClub: o clube de benefícios da sua barbearia",
+    template: "%s · MJClub",
   },
   description:
-    "Agenda online, equipe, vendas e clientes da sua barbearia num lugar só — com clube de benefícios incluso. R$ 29,90 por usuário ativo por mês.",
+    "Carteirinha digital, horário marcado e vantagens em empresas parceiras, direto no navegador. Para a barbearia, gestão completa por R$ 29,90 por usuário ativo por mês.",
   openGraph: {
     type: "website",
     locale: "pt_BR",
-    siteName: "MJCLUB",
+    siteName: "MJClub",
+    images: [{ url: "/site/og.jpg", width: 1200, height: 630, alt: "MJClub" }],
   },
 };
 

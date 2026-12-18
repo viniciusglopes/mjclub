@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 
-import { BarbeariaFooter, BarbeariaHeader } from "@/components/barbearia-chrome";
-import { brandStyle, requireTenant, resolveTenant } from "@/lib/tenant";
+import { classeSite } from "@/app/fontes";
+import { RodapeBarbearia, TopoBarbearia } from "@/components/site/topo-barbearia";
+import { requireTenant, resolveTenant, temaBarbearia } from "@/lib/tenant";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -11,11 +12,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!tenant) return { title: "Barbearia não encontrada" };
 
   const description = tenant.tagline
-    ? `${tenant.name} — ${tenant.tagline} Agende online e conheça o clube de benefícios.`
+    ? `${tenant.name}. ${tenant.tagline} Agende online e conheça o clube de benefícios.`
     : `Agende seu horário na ${tenant.name} e conheça o clube de benefícios.`;
 
   return {
-    // `absolute`: o site da barbearia leva o nome dela, sem o "· MJCLUB" do
+    // `absolute`: o site da barbearia leva o nome dela, sem o "· MJClub" do
     // template da raiz. As páginas filhas usam o template daqui.
     title: {
       absolute: `${tenant.name} · agende online`,
@@ -45,10 +46,10 @@ export default async function BarbeariaLayout({
   const tenant = await requireTenant(slug);
 
   return (
-    <div style={brandStyle(tenant)} className="flex min-h-dvh flex-col">
-      <BarbeariaHeader tenant={tenant} />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">{children}</main>
-      <BarbeariaFooter tenant={tenant} />
+    <div style={temaBarbearia(tenant)} className={`${classeSite} flex min-h-dvh flex-col`}>
+      <TopoBarbearia tenant={tenant} />
+      <main>{children}</main>
+      <RodapeBarbearia tenant={tenant} />
     </div>
   );
 }

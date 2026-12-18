@@ -16,6 +16,29 @@
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
+
+  /*
+   * Site público (raiz e páginas das barbearias): cores tiradas do mascote.
+   * Painel e área legada continuam nos tokens de cima.
+   */
+  --color-ouro: #edb23e;
+  --color-ouro-claro: #f8d382;
+  --color-ouro-texto: #80560a;
+  --color-tinta: #12100d;
+  --color-carvao: #211d18;
+  --color-creme: #f3ead6;
+  --color-papel: #fcf8ee;
+  --color-areia: #d9cbad;
+  --color-fumo: #574e40;
+  --color-nevoa: #c4b9a6;
+}
+
+/* Cor de cada barbearia, definida no contêiner por `temaBarbearia`. */
+@theme inline {
+  --color-marca: var(--marca, #edb23e);
+  --color-marca-sobre: var(--marca-sobre, #12100d);
+  --color-marca-texto: var(--marca-texto, #80560a);
+  --color-marca-clara: var(--marca-clara, #edb23e);
 }
 
 html {
@@ -38,4 +61,189 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------ site público */
+
+.site {
+  background-color: var(--color-creme);
+  color: var(--color-tinta);
+  color-scheme: light;
+  font-family: var(--fonte-texto), system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+.site :focus-visible {
+  outline: 3px solid var(--color-tinta);
+  outline-offset: 3px;
+}
+
+.site .no-escuro :focus-visible {
+  outline-color: var(--color-ouro);
+}
+
+.titulo {
+  font-family: var(--fonte-titulo), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+/* Faixa do poste de barbeiro. */
+.poste {
+  height: 16px;
+  border-block: 3px solid var(--color-tinta);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--color-tinta) 0 14px,
+    var(--color-creme) 14px 28px,
+    var(--color-ouro) 28px 42px
+  );
+}
+
+/* Raios de rótulo antigo atrás do mascote. */
+.raios {
+  background: repeating-conic-gradient(
+    from 0deg at var(--rx, 72%) var(--ry, 52%),
+    rgb(255 226 150 / 0.42) 0deg 7deg,
+    transparent 7deg 14deg
+  );
+  mask-image: radial-gradient(circle at var(--rx, 72%) var(--ry, 52%), #000 0%, transparent 62%);
+}
+
+/* Cena da abertura sem WebGL: as mesmas peças em CSS 3D. */
+.cena {
+  position: relative;
+  container-type: size;
+}
+
+/* Mesmo enquadramento da cena 3D (3,8 por 3,1), para a troca não dar pulo. */
+.cena-css {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100cqw, 122.6cqh);
+  height: min(100cqh, 81.6cqw);
+  perspective: 1100px;
+  transition: opacity 0.5s ease;
+}
+
+.cena[data-3d="ligado"] .cena-css {
+  opacity: 0;
+}
+
+.cena canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.cena[data-3d="ligado"] canvas {
+  opacity: 1;
+}
+
+.cena-mascote {
+  position: absolute;
+  left: 4%;
+  top: 2.5%;
+  width: 68%;
+  height: auto;
+  transform: rotateY(9deg);
+  filter: drop-shadow(0 14px 14px rgb(60 35 0 / 0.35));
+}
+
+.cena-fone {
+  position: absolute;
+  left: 68%;
+  top: 26%;
+  width: 28.5%;
+  aspect-ratio: 390 / 812;
+  transform: rotateY(-20deg) rotateX(4deg) rotateZ(4deg);
+}
+
+.cena-carteira {
+  position: absolute;
+  left: 3.5%;
+  top: 72%;
+  width: 34%;
+  transform: rotateY(18deg) rotateX(9deg) rotateZ(-5deg);
+}
+
+/* Aparelho desenhado em CSS, com espessura. */
+.fone {
+  border-radius: 13% / 6.3%;
+  background: var(--color-tinta);
+  padding: 2.6%;
+  box-shadow:
+    0 0 0 1px #4a4034,
+    -1px 1px 0 #3a3228,
+    -3px 2px 0 #2f2820,
+    -5px 3px 0 #2a241d,
+    -7px 4px 0 #241f19,
+    -24px 34px 46px rgb(20 12 0 / 0.42);
+}
+
+.fone-tela {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: 11.5% / 5.6%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.palco {
+  perspective: 1200px;
+}
+
+.fone-giro {
+  transform: rotateY(-17deg) rotateX(5deg);
+  transform-style: preserve-3d;
+}
+
+.fone-giro[data-lado="par"] {
+  transform: rotateY(15deg) rotateX(5deg);
+}
+
+.painel-inclinado {
+  transform: perspective(1600px) rotateY(-14deg) rotateX(5deg);
+  box-shadow:
+    -7px 6px 0 #2f2820,
+    -30px 44px 60px rgb(40 25 0 / 0.3);
+}
+
+/* Cupom com picote: o benefício do parceiro. */
+.cupom {
+  --corte: 12px;
+  mask:
+    radial-gradient(circle at 0 var(--picote, 62%), transparent var(--corte), #000 calc(var(--corte) + 0.5px)) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% var(--picote, 62%), transparent var(--corte), #000 calc(var(--corte) + 0.5px)) right / 51% 100% no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.site) {
+    scroll-behavior: smooth;
+  }
+
+  .fone-giro {
+    transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .cena-css > * {
+    animation: cena-flutua 6s ease-in-out infinite alternate;
+  }
+
+  .cena-css > :nth-child(2) {
+    animation-duration: 7.5s;
+  }
+}
+
+@keyframes cena-flutua {
+  to {
+    translate: 0 -10px;
+  }
 }

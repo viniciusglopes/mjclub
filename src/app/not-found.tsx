@@ -1,20 +1,19 @@
-import Link from "next/link";
+import { classeSite } from "@/app/fontes";
+import { BotaoLink } from "@/components/site/ui";
 
 export default function NotFound() {
   return (
-    <main className="mx-auto grid min-h-dvh w-full max-w-lg place-items-center px-4 text-center">
+    <main className={`${classeSite} grid min-h-dvh place-items-center bg-ouro! px-5 py-12 text-center`}>
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">MJCLUB</p>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight">Página não encontrada</h1>
-        <p className="mt-3 text-muted">
-          Esse endereço não existe ou a barbearia não está mais ativa no MJCLUB.
+        {/* eslint-disable-next-line @next/next/no-img-element -- arquivo já no tamanho certo */}
+        <img src="/site/mascote-520.webp" alt="" width={520} height={527} loading="lazy" className="mx-auto w-64" />
+        <h1 className="titulo mt-6 text-[clamp(2.4rem,8vw,4rem)]">Essa cadeira está vazia</h1>
+        <p className="mx-auto mt-4 max-w-md text-lg leading-snug">
+          O endereço não existe ou a barbearia não está mais ativa no MJClub.
         </p>
-        <Link
-          href="/"
-          className="mt-6 inline-flex rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-ink hover:bg-gold-soft"
-        >
+        <BotaoLink href="/" className="mt-7">
           Ir para o início
-        </Link>
+        </BotaoLink>
       </div>
     </main>
   );

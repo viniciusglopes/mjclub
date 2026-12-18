@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
-import { Alert, Badge, ButtonLink, Card } from "@/components/ui";
+import { Aviso, BotaoLink, Faixa } from "@/components/site/ui";
 import { getRepository } from "@/lib/db";
 import { formatBRL, formatDateTime, formatPhone } from "@/lib/format";
 import { clubName, requireTenant } from "@/lib/tenant";
@@ -33,86 +33,66 @@ export default async function ConfirmadoPage({
   const professional = staff.find((s) => s.id === appointment.staffId);
 
   return (
-    <div className="mx-auto max-w-lg">
-      <div className="mb-6 text-center">
-        <span className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-500/15 text-2xl">
-          ✓
-        </span>
-        <h1 className="mt-4 text-3xl font-bold tracking-tight">Horário confirmado</h1>
-        <p className="mt-2 text-muted">
-          Te esperamos na {tenant.name}. Chegue com 5 minutos de folga.
+    <Faixa miolo="max-w-2xl! py-10! sm:py-14!">
+      <h1 className="titulo text-[clamp(2.4rem,8vw,3.6rem)]">Horário confirmado</h1>
+      <p className="mt-3 text-lg text-fumo">
+        Te esperamos na {tenant.name}. Chegue com 5 minutos de folga.
+      </p>
+
+      <div className="mt-8 overflow-hidden rounded-3xl bg-tinta text-creme">
+        <p className="titulo bg-marca px-6 py-5 text-2xl text-marca-sobre sm:px-8 sm:text-3xl">
+          {formatDateTime(appointment.startsAt)}
         </p>
-      </div>
-
-      <Card className="space-y-4">
-        <Row label="Quando" value={formatDateTime(appointment.startsAt)} strong />
-        <Row label="Serviço" value={service?.name ?? "—"} />
-        <Row label="Profissional" value={professional?.name ?? "—"} />
-        <Row label="Cliente" value={appointment.customerName} />
-        <Row label="Telefone" value={formatPhone(appointment.customerPhone)} />
-        {appointment.notes ? <Row label="Observação" value={appointment.notes} /> : null}
-        {tenant.address ? <Row label="Endereço" value={tenant.address} /> : null}
-
-        <div className="border-t border-line pt-4">
-          <div className="flex items-baseline justify-between">
-            <span className="text-sm text-muted">Valor</span>
-            <span className="text-lg font-bold">{formatBRL(appointment.priceCents)}</span>
+        <dl className="space-y-3 px-6 py-6 text-lg sm:px-8">
+          <Row label="Serviço" value={service?.name ?? "Não informado"} />
+          <Row label="Profissional" value={professional?.name ?? "Não informado"} />
+          <Row label="Cliente" value={appointment.customerName} />
+          <Row label="Telefone" value={formatPhone(appointment.customerPhone)} />
+          {appointment.notes ? <Row label="Observação" value={appointment.notes} /> : null}
+          {tenant.address ? <Row label="Endereço" value={tenant.address} /> : null}
+          <div className="border-t-2 border-dashed border-creme/30 pt-4">
+            <Row label="Valor" value={formatBRL(appointment.priceCents)} />
+            {appointment.discountCents > 0 ? (
+              <p className="mt-2 text-right font-semibold text-marca-clara">
+                {clubName(tenant)}: economia de {formatBRL(appointment.discountCents)}
+              </p>
+            ) : null}
           </div>
-          {appointment.discountCents > 0 ? (
-            <div className="mt-2 flex justify-end">
-              <Badge>
-                {clubName(tenant)} · economia de {formatBRL(appointment.discountCents)}
-              </Badge>
-            </div>
-          ) : null}
-        </div>
-      </Card>
+        </dl>
+      </div>
 
       {appointment.discountCents === 0 ? (
         <div className="mt-6">
-          <Alert tone="info">
-            Ainda não é do clube? Membros têm serviços inclusos, prioridade na agenda e
-            benefícios em parceiros.{" "}
-            <Link href={`${base}/clube`} className="font-semibold text-gold hover:underline">
+          <Aviso tom="info">
+            Ainda não é do clube? Os planos têm serviços inclusos e carteirinha no celular.{" "}
+            <Link href={`${base}/clube`} className="font-semibold text-tinta underline">
               Ver planos
             </Link>
-          </Alert>
+          </Aviso>
         </div>
       ) : null}
 
-      <div className="mt-6 flex flex-wrap gap-3">
-        <ButtonLink href={`${base}/agendar`} variant="outline">
+      <div className="mt-8 flex flex-wrap gap-3">
+        <BotaoLink href={base}>Voltar ao início</BotaoLink>
+        <BotaoLink href={`${base}/agendar`} variante="contorno">
           Agendar outro
-        </ButtonLink>
-        <ButtonLink href={base} variant="ghost">
-          Voltar ao início
-        </ButtonLink>
+        </BotaoLink>
       </div>
 
-      <p className="mt-6 text-center text-sm text-muted">
+      <p className="mt-6 text-fumo">
         {tenant.whatsapp
           ? `Precisa remarcar? Fale com a barbearia pelo WhatsApp ${formatPhone(tenant.whatsapp)}.`
           : "Precisa remarcar? Fale com a barbearia."}
       </p>
-    </div>
+    </Faixa>
   );
 }
 
-function Row({
-  label,
-  value,
-  strong,
-}: {
-  label: string;
-  value: string;
-  strong?: boolean;
-}) {
+function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-4">
-      <span className="text-sm text-muted">{label}</span>
-      <span className={strong ? "text-right font-semibold" : "text-right text-sm"}>
-        {value}
-      </span>
+    <div className="flex items-baseline justify-between gap-5">
+      <dt className="text-nevoa">{label}</dt>
+      <dd className="text-right font-semibold">{value}</dd>
     </div>
   );
 }

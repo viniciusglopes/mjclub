@@ -1,16 +1,13 @@
 import Link from "next/link";
 
-import { Badge, ButtonLink, Card, EmptyState } from "@/components/ui";
+import { Selo } from "@/components/site/topo-barbearia";
+import { BotaoLink, Faixa, Titulo } from "@/components/site/ui";
 import { getPlatform, getRepository } from "@/lib/db";
 import { formatBRL, formatPhone, onlyDigits } from "@/lib/format";
 import { priceFor } from "@/lib/pricing";
-import { clubName, requireTenant } from "@/lib/tenant";
+import { clubName, isLegacyTenant, requireTenant } from "@/lib/tenant";
 
-export default async function BarbeariaHomePage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default async function BarbeariaHomePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const tenant = await requireTenant(slug);
   const base = `/${tenant.slug}`;
@@ -26,47 +23,64 @@ export default async function BarbeariaHomePage({
 
   // O plano em destaque é a régua da vitrine: mostramos "de/por" com ele.
   const featured = plans.find((p) => p.highlight) ?? plans[0] ?? null;
-  const club = clubName(tenant);
-  const whatsappDigits = tenant.whatsapp ? onlyDigits(tenant.whatsapp) : "";
+  const whatsapp = tenant.whatsapp ? onlyDigits(tenant.whatsapp) : "";
+  // O mascote veste o colete da MJ Barbearia: só aparece na página dela.
+  const mascote = isLegacyTenant(tenant);
 
   return (
-    <div className="space-y-20">
-      <section className="pt-4">
-        <Badge>{tenant.name}</Badge>
-        <h1 className="mt-5 text-4xl font-bold leading-[1.1] tracking-tight sm:text-6xl">
-          Seu corte em dia.
-          <br />
-          <span className="text-gold">E vantagem o mês inteiro.</span>
-        </h1>
-        {tenant.tagline ? (
-          <p className="mt-5 max-w-xl text-lg text-muted">{tenant.tagline}</p>
-        ) : null}
-
-        <div className="mt-8 flex flex-wrap gap-3">
-          <ButtonLink href={`${base}/agendar`}>Agendar horário</ButtonLink>
-          {plans.length > 0 ? (
-            <ButtonLink href={`${base}/clube`} variant="outline">
-              Conhecer o clube
-            </ButtonLink>
-          ) : null}
-          {whatsappDigits ? (
-            <ButtonLink
-              href={`https://wa.me/55${whatsappDigits}`}
-              variant="ghost"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              WhatsApp {formatPhone(whatsappDigits)}
-            </ButtonLink>
-          ) : null}
+    <>
+      <section className="relative isolate overflow-hidden bg-marca text-marca-sobre">
+        <div aria-hidden className="raios absolute inset-0 -z-10 [--rx:50%] [--ry:80%] md:[--rx:76%] md:[--ry:56%]" />
+        <div className="mx-auto grid w-full max-w-6xl gap-x-8 px-5 pt-12 sm:px-8 md:min-h-[33rem] md:grid-cols-[1.1fr_0.9fr] md:pt-0">
+          <div className="self-center md:py-14">
+            <h1 className="titulo text-[clamp(3.2rem,11vw,6rem)]">{tenant.name}</h1>
+            {tenant.tagline ? (
+              <p className="mt-5 max-w-md text-xl leading-snug">{tenant.tagline}</p>
+            ) : null}
+            <div className="mt-8 flex flex-wrap gap-3">
+              <BotaoLink href={`${base}/agendar`}>Agendar horário</BotaoLink>
+              {plans.length > 0 ? (
+                <BotaoLink href={`${base}/clube`} variante="contorno">
+                  Conhecer o clube
+                </BotaoLink>
+              ) : null}
+            </div>
+            {whatsapp || tenant.address ? (
+              <p className="mt-7 flex flex-wrap gap-x-5 gap-y-2">
+                {whatsapp ? (
+                  <a
+                    href={`https://wa.me/55${whatsapp}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold underline underline-offset-4"
+                  >
+                    WhatsApp {formatPhone(whatsapp)}
+                  </a>
+                ) : null}
+                {tenant.address ? <span>{tenant.address}</span> : null}
+              </p>
+            ) : null}
+          </div>
+          {mascote ? (
+            // eslint-disable-next-line @next/next/no-img-element -- arquivo já no tamanho certo
+            <img
+              src="/site/mascote-1000.webp"
+              alt="Mascote da MJ Barbearia: barbeiro de boina e bigode com navalha e tesoura"
+              width={1000}
+              height={1014}
+              fetchPriority="high"
+              className="-mb-3 mt-8 w-[min(84vw,24rem)] justify-self-center md:mt-0 md:w-full md:max-w-[29rem] md:self-end"
+            />
+          ) : (
+            <Selo tenant={tenant} className="my-12 size-56 self-center justify-self-center bg-tinta! text-7xl text-marca-clara! md:size-80 md:text-9xl" />
+          )}
         </div>
-
-        {tenant.address ? <p className="mt-6 text-sm text-muted">{tenant.address}</p> : null}
       </section>
+      <div className="poste" aria-hidden />
 
       {photos.length ? (
-        <section aria-label="Fotos da barbearia">
-          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+        <section aria-label="Fotos da barbearia" className="bg-tinta">
+          <div className="mx-auto flex max-w-6xl gap-3 overflow-x-auto px-5 py-8 sm:px-8">
             {photos.map((url) => (
               // eslint-disable-next-line @next/next/no-img-element -- bucket varia por ambiente
               <img
@@ -74,196 +88,131 @@ export default async function BarbeariaHomePage({
                 src={url}
                 alt={`Foto da ${tenant.name}`}
                 loading="lazy"
-                className="h-56 w-72 shrink-0 rounded-xl border border-line object-cover"
+                className="h-60 w-80 shrink-0 rounded-2xl object-cover"
               />
             ))}
           </div>
         </section>
       ) : null}
 
-      <section>
-        <h2 className="text-2xl font-bold tracking-tight">Como funciona</h2>
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          {[
-            {
-              step: "1",
-              title: "Escolha o serviço",
-              text: "Corte, barba ou o combo. Cada um com o profissional que faz.",
-            },
-            {
-              step: "2",
-              title: "Pegue o horário",
-              text: "A agenda mostra só o que está realmente livre. Sem ida e volta no WhatsApp.",
-            },
-            {
-              step: "3",
-              title: "Use o clube",
-              text: "Assinou, tem serviços inclusos, prioridade na agenda e benefícios fora da cadeira.",
-            },
-          ].map((item) => (
-            <Card key={item.step}>
-              <span className="grid size-8 place-items-center rounded-lg bg-gold/15 text-sm font-bold text-gold">
-                {item.step}
-              </span>
-              <h3 className="mt-4 font-semibold">{item.title}</h3>
-              <p className="mt-2 text-sm text-muted">{item.text}</p>
-            </Card>
-          ))}
+      {/* -------------------------------------------------- tabela de preços */}
+      <Faixa miolo="grid gap-10 lg:grid-cols-[0.6fr_1.4fr]">
+        <div>
+          <Titulo>Tabela da casa</Titulo>
+          <p className="mt-4 max-w-sm text-lg leading-snug text-fumo">
+            Toque em um serviço para escolher o profissional e o horário.
+          </p>
         </div>
-      </section>
-
-      <section>
-        <div className="flex items-end justify-between gap-4">
-          <h2 className="text-2xl font-bold tracking-tight">Serviços</h2>
-          <Link
-            href={`${base}/agendar`}
-            className="text-sm font-semibold text-gold hover:underline"
-          >
-            Ver agenda →
-          </Link>
-        </div>
-
         {services.length === 0 ? (
-          <div className="mt-6">
-            <EmptyState>Os serviços desta barbearia ainda estão sendo cadastrados.</EmptyState>
-          </div>
+          <p className="self-center text-lg text-fumo">
+            Os serviços desta barbearia ainda estão sendo cadastrados.
+          </p>
         ) : (
-          <ul className="mt-6 divide-y divide-line rounded-xl border border-line bg-surface">
-            {services.map((service) => {
-              const { fullCents, finalCents } = priceFor(service, featured);
-              const hasClubPrice = finalCents < fullCents;
-
+          <ul className="no-escuro rounded-3xl border-4 border-marca bg-tinta px-5 py-3 text-creme outline-4 outline-tinta sm:px-9 sm:py-5">
+            {services.map((s) => {
+              const { fullCents, finalCents } = priceFor(s, featured);
               return (
-                <li
-                  key={service.id}
-                  className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-4"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold">{service.name}</p>
-                    <p className="text-sm text-muted">
-                      {service.description ? `${service.description} · ` : ""}
-                      {service.durationMin} min
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-semibold">{formatBRL(fullCents)}</p>
-                    {hasClubPrice ? (
-                      <p className="text-sm text-gold">
-                        {formatBRL(finalCents)} no {featured?.name}
-                      </p>
-                    ) : null}
-                  </div>
+                <li key={s.id} className="border-b border-creme/15 last:border-0">
+                  <Link href={`${base}/agendar?servico=${s.id}`} className="group block py-4">
+                    <span className="flex items-baseline gap-3">
+                      <span className="titulo text-xl group-hover:text-marca-clara sm:text-2xl">{s.name}</span>
+                      <span aria-hidden className="min-w-4 flex-1 border-b-2 border-dotted border-creme/30" />
+                      <span className="titulo shrink-0 text-xl text-marca-clara sm:text-2xl">
+                        {formatBRL(fullCents)}
+                      </span>
+                    </span>
+                    <span className="mt-1 flex flex-wrap justify-between gap-x-5 text-nevoa">
+                      <span>
+                        {s.description ? `${s.description} ` : ""}
+                        <span className="whitespace-nowrap">{s.durationMin} min</span>
+                      </span>
+                      {finalCents < fullCents ? (
+                        <span className="text-marca-clara">
+                          {formatBRL(finalCents)} no {featured?.name}
+                        </span>
+                      ) : null}
+                    </span>
+                  </Link>
                 </li>
               );
             })}
           </ul>
         )}
-      </section>
+      </Faixa>
 
       {staff.length > 0 ? (
-        <section>
-          <h2 className="text-2xl font-bold tracking-tight">Profissionais</h2>
-          <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Faixa miolo="pt-0! sm:pt-0!">
+          <Titulo>Quem atende</Titulo>
+          <ul className="mt-9 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
             {staff.map((p) => (
-              <li key={p.id}>
-                <Card className="flex h-full items-start gap-4">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-gold/15 text-lg font-bold text-gold">
-                    {(p.nickname ?? p.name).charAt(0)}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-semibold">{p.name}</p>
-                    {p.bio ? <p className="mt-1 text-sm text-muted">{p.bio}</p> : null}
-                  </div>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {plans.length > 0 ? (
-        <section>
-          <div className="flex items-end justify-between gap-4">
-            <h2 className="text-2xl font-bold tracking-tight">Planos do clube</h2>
-            <Link
-              href={`${base}/clube`}
-              className="text-sm font-semibold text-gold hover:underline"
-            >
-              Ver detalhes →
-            </Link>
-          </div>
-          <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {plans.map((plan) => (
-              <li key={plan.id}>
-                <Link
-                  href={`${base}/clube?plano=${plan.id}#assinar`}
-                  className={`flex h-full flex-col rounded-xl border bg-surface p-5 transition-colors hover:border-gold ${
-                    plan.highlight ? "border-gold/50" : "border-line"
-                  }`}
+              <li key={p.id} className="flex items-start gap-5">
+                <span
+                  aria-hidden
+                  className="titulo grid size-18 shrink-0 place-items-center rounded-full bg-marca text-3xl text-marca-sobre"
                 >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">{plan.name}</span>
-                    {plan.highlight ? <Badge>Mais escolhido</Badge> : null}
-                  </span>
-                  <span className="mt-1 text-sm text-muted">{plan.description}</span>
-                  <span className="mt-4">
-                    <span className="text-xl font-bold">{formatBRL(plan.priceCents)}</span>
-                    <span className="text-sm text-muted">/mês</span>
-                  </span>
-                </Link>
+                  {(p.nickname ?? p.name).charAt(0)}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-xl font-bold">{p.name}</h3>
+                  {p.bio ? <p className="mt-1 text-lg leading-snug text-fumo">{p.bio}</p> : null}
+                </div>
               </li>
             ))}
           </ul>
-        </section>
+        </Faixa>
       ) : null}
 
-      <section>
-        <h2 className="text-2xl font-bold tracking-tight">Benefícios fora da cadeira</h2>
-        <p className="mt-2 text-muted">
-          Quem é do {club} ganha vantagens em empresas parceiras do MJCLUB.
-        </p>
-
-        {partners.length === 0 ? (
-          <div className="mt-6">
-            <EmptyState>Em breve: benefícios em restaurantes, academias e muito mais.</EmptyState>
+      {/* ------------------------------------------------------------ clube */}
+      <Faixa className="no-escuro bg-tinta text-creme">
+        <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[0.8fr_1.2fr]">
+          <div>
+            <Titulo>{clubName(tenant)}</Titulo>
+            <p className="mt-5 max-w-md text-lg leading-snug text-nevoa">
+              {plans.length > 0
+                ? `Planos a partir de ${formatBRL(Math.min(...plans.map((p) => p.priceCents)))} por mês, com serviços inclusos e carteirinha no celular.`
+                : "A carteirinha do clube abre no celular, sem baixar nada."}
+            </p>
+            <p className="mt-4 max-w-md text-lg leading-snug text-nevoa">
+              {partners.length > 0
+                ? `E mais: benefícios em ${partners.length} ${partners.length === 1 ? "empresa parceira" : "empresas parceiras"}.`
+                : "Os benefícios em empresas parceiras estão chegando."}
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              {plans.length > 0 ? (
+                <BotaoLink href={`${base}/clube`} variante="marca">
+                  Ver os planos
+                </BotaoLink>
+              ) : null}
+              <BotaoLink href={`${base}/clube/parceiros`} variante="contorno">
+                Ver benefícios
+              </BotaoLink>
+            </div>
           </div>
-        ) : (
-          <>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {partners.map((partner) => (
-                <Card key={partner.id} className="flex flex-col gap-1">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-gold">
-                    {partner.category}
-                  </span>
-                  <span className="font-semibold">{partner.name}</span>
-                  <span className="text-sm text-muted">{partner.description}</span>
-                </Card>
+          {plans.length > 0 ? (
+            <ul className="border-t border-creme/20">
+              {plans.map((plan) => (
+                <li key={plan.id}>
+                  <Link
+                    href={`${base}/clube?plano=${plan.id}#assinar`}
+                    className="flex items-baseline justify-between gap-5 border-b border-creme/20 py-5 hover:text-marca-clara"
+                  >
+                    <span className="min-w-0">
+                      <span className="mr-3 text-xl font-bold">{plan.name}</span>
+                      {plan.highlight ? (
+                        <span className="inline-block rounded-full bg-marca px-3 py-0.5 text-sm font-bold text-marca-sobre">
+                          Mais escolhido
+                        </span>
+                      ) : null}
+                      <span className="mt-1 block text-nevoa">{plan.description}</span>
+                    </span>
+                    <span className="titulo shrink-0 text-2xl text-marca-clara">{formatBRL(plan.priceCents)}</span>
+                  </Link>
+                </li>
               ))}
-            </div>
-            <div className="mt-6">
-              <ButtonLink href={`${base}/clube/parceiros`} variant="outline">
-                Ver todos os benefícios
-              </ButtonLink>
-            </div>
-          </>
-        )}
-      </section>
-
-      {plans.length > 0 ? (
-        <section className="rounded-2xl border border-gold/30 bg-gradient-to-br from-gold/10 to-transparent p-8 sm:p-10">
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Entre para o clube</h2>
-          <p className="mt-3 max-w-xl text-muted">
-            A partir de {formatBRL(Math.min(...plans.map((p) => p.priceCents)))} por mês, com
-            serviços inclusos, prioridade na agenda e benefícios em parceiros.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <ButtonLink href={`${base}/clube`}>Ver planos</ButtonLink>
-            <ButtonLink href={`${base}/agendar`} variant="outline">
-              Agendar agora
-            </ButtonLink>
-          </div>
-        </section>
-      ) : null}
-    </div>
+            </ul>
+          ) : null}
+        </div>
+      </Faixa>
+    </>
   );
 }

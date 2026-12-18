@@ -79,7 +79,7 @@ export async function registrarInteresse(
     status: "ok",
     envio,
     mensagem:
-      "Recebemos o interesse da sua barbearia! Nossa equipe vai chamar você no WhatsApp para apresentar o MJCLUB.",
+      "Recebemos o interesse da sua barbearia! Nossa equipe vai chamar você no WhatsApp para apresentar o MJClub.",
   };
 
   // Honeypot: campo invisível para gente, irresistível para robô. Quem preenche

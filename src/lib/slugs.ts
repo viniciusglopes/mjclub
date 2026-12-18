@@ -53,6 +53,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "email",
   // arquivos e pastas técnicas servidos na raiz
   "_next",
+  "site",
   "static",
   "public",
   "assets",

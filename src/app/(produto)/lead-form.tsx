@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { Alert, Field, inputClass } from "@/components/ui";
+import { Aviso, Campo, classeBotao, classeCampo } from "@/components/site/ui";
 
 import { registrarInteresse, type LeadState } from "./actions";
 
@@ -13,9 +13,9 @@ export function LeadForm() {
 
   if (state.status === "ok") {
     return (
-      <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-6 sm:p-8">
-        <p className="text-lg font-bold text-emerald-200">Cadastro recebido ✓</p>
-        <p className="mt-2 text-emerald-100/80" role="status">
+      <div className="rounded-3xl bg-tinta p-8 text-creme">
+        <p className="titulo text-3xl text-ouro">Cadastro recebido</p>
+        <p className="mt-3 text-lg" role="status">
           {state.mensagem}
         </p>
       </div>
@@ -26,58 +26,58 @@ export function LeadForm() {
 
   return (
     // `key` muda a cada envio: com erro, o formulário volta com o que foi digitado.
-    <form key={state.envio} action={action} className="grid gap-4 sm:grid-cols-2" noValidate>
+    <form key={state.envio} action={action} className="grid gap-5 sm:grid-cols-2" noValidate>
       <div className="sm:col-span-2">
-        <Field label="Nome da barbearia">
+        <Campo rotulo="Nome da barbearia">
           <input
             name="nomeBarbearia"
             required
             maxLength={80}
             autoComplete="organization"
             defaultValue={v?.nomeBarbearia}
-            className={inputClass}
+            className={classeCampo}
             placeholder="Ex.: Barbearia do Zé"
           />
-        </Field>
+        </Campo>
       </div>
 
-      <Field label="Seu nome">
+      <Campo rotulo="Seu nome">
         <input
           name="responsavel"
           required
           maxLength={80}
           autoComplete="name"
           defaultValue={v?.responsavel}
-          className={inputClass}
+          className={classeCampo}
           placeholder="Nome do responsável"
         />
-      </Field>
+      </Campo>
 
-      <Field label="WhatsApp com DDD">
+      <Campo rotulo="WhatsApp com DDD">
         <input
           name="whatsapp"
           required
           inputMode="tel"
           autoComplete="tel"
           defaultValue={v?.whatsapp}
-          className={inputClass}
+          className={classeCampo}
           placeholder="(11) 98888-0000"
         />
-      </Field>
+      </Campo>
 
-      <Field label="Cidade">
+      <Campo rotulo="Cidade">
         <input
           name="cidade"
           required
           maxLength={80}
           autoComplete="address-level2"
           defaultValue={v?.cidade}
-          className={inputClass}
-          placeholder="Ex.: São Paulo – SP"
+          className={classeCampo}
+          placeholder="Ex.: São Paulo, SP"
         />
-      </Field>
+      </Campo>
 
-      <Field label="Quantas pessoas vão usar o sistema?" hint="Dono, barbeiros e recepção.">
+      <Campo rotulo="Quantas pessoas vão usar o sistema?" dica="Dono, barbeiros e recepção.">
         <input
           name="usuarios"
           type="number"
@@ -86,9 +86,9 @@ export function LeadForm() {
           max={200}
           inputMode="numeric"
           defaultValue={v?.usuarios ?? "2"}
-          className={inputClass}
+          className={classeCampo}
         />
-      </Field>
+      </Campo>
 
       {/* Honeypot: fora da tela e fora do Tab. Pessoas não veem; robôs preenchem. */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
@@ -99,23 +99,18 @@ export function LeadForm() {
       </div>
 
       {state.status === "erro" ? (
-        <div className="sm:col-span-2" role="alert">
-          <Alert tone="error">{state.mensagem}</Alert>
+        <div className="sm:col-span-2">
+          <Aviso tom="erro">{state.mensagem}</Aviso>
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-muted">
-          Sem compromisso e sem cobrança agora. Usamos seus dados só para falar com você
-          sobre o MJCLUB.
-        </p>
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex shrink-0 items-center justify-center rounded-lg bg-gold px-5 py-3 text-sm font-semibold text-ink transition-colors hover:bg-gold-soft disabled:cursor-wait disabled:opacity-60"
-        >
-          {pending ? "Enviando…" : "Quero o MJCLUB na minha barbearia"}
+      <div className="sm:col-span-2">
+        <button type="submit" disabled={pending} className={classeBotao("tinta", "w-full text-lg sm:w-auto")}>
+          {pending ? "Enviando…" : "Cadastrar minha barbearia"}
         </button>
+        <p className="mt-3">
+          Sem compromisso e sem cobrança agora. Usamos seus dados só para falar sobre o MJClub.
+        </p>
       </div>
     </form>
   );

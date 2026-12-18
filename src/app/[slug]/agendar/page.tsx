@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 
-import { Alert, Badge, Button, Card, Field, PageTitle, inputClass } from "@/components/ui";
+import { Aviso, Campo, Faixa, classeBotao, classeCampo } from "@/components/site/ui";
 import { getAvailability } from "@/lib/booking";
 import { nextDates, todayInSP } from "@/lib/availability";
 import { getRepository } from "@/lib/db";
@@ -29,21 +29,38 @@ function href(path: string, base: Search, patch: Search) {
   return `${path}?${params.toString()}`;
 }
 
-function Steps({ current }: { current: number }) {
-  const labels = ["Serviço", "Profissional", "Horário", "Seus dados"];
+const PASSOS = ["Serviço", "Profissional", "Horário", "Seus dados"];
+
+/** Passo feito vira link para voltar; o atual fica na cor da barbearia. */
+function Passos({ atual, links }: { atual: number; links: string[] }) {
   return (
-    <ol className="mb-8 flex flex-wrap gap-x-2 gap-y-1 text-sm">
-      {labels.map((label, i) => (
-        <li key={label} className="flex items-center gap-2">
-          <span className={i <= current ? "font-semibold text-gold" : "text-muted"}>
-            {i + 1}. {label}
-          </span>
-          {i < labels.length - 1 ? <span className="text-line">›</span> : null}
-        </li>
-      ))}
+    <ol className="mb-10 grid grid-cols-4 gap-1.5 sm:gap-3">
+      {PASSOS.map((nome, i) => {
+        const miolo = (
+          <>
+            <span className="block text-sm font-bold sm:text-base">{i + 1}</span>
+            <span className="block truncate text-sm sm:text-base">{nome}</span>
+          </>
+        );
+        const cor = i === atual ? "border-tinta font-bold" : i < atual ? "border-marca" : "border-areia text-fumo";
+        return (
+          <li key={nome} aria-current={i === atual ? "step" : undefined} className={`border-t-6 pt-2 ${cor}`}>
+            {i < atual ? (
+              <Link href={links[i]} className="block hover:underline">
+                {miolo}
+              </Link>
+            ) : (
+              miolo
+            )}
+          </li>
+        );
+      })}
     </ol>
   );
 }
+
+const CARTAO =
+  "flex h-full flex-col rounded-2xl border-2 border-areia bg-papel p-5 transition-colors hover:border-tinta";
 
 export default async function AgendarPage({
   params,
@@ -71,18 +88,21 @@ export default async function AgendarPage({
   const step = sp.horario && service && professional ? 3 : professional ? 2 : service ? 1 : 0;
 
   return (
-    <div>
-      <PageTitle
-        eyebrow={tenant.name}
-        title="Agendar horário"
-        subtitle="Escolha o serviço, o profissional e o horário. Leva menos de um minuto."
-      />
+    <Faixa miolo="max-w-4xl! py-10! sm:py-14!">
+      <h1 className="titulo mb-8 text-[clamp(2.4rem,8vw,3.6rem)]">Agendar horário</h1>
 
-      <Steps current={step} />
+      <Passos
+        atual={step}
+        links={[
+          path,
+          href(path, {}, { servico: sp.servico }),
+          href(path, {}, { servico: sp.servico, profissional: sp.profissional, data: sp.data }),
+        ]}
+      />
 
       {sp.erro ? (
         <div className="mb-6">
-          <Alert tone="error">{sp.erro}</Alert>
+          <Aviso tom="erro">{sp.erro}</Aviso>
         </div>
       ) : null}
 
@@ -95,16 +115,16 @@ export default async function AgendarPage({
               <li key={s.id}>
                 <Link
                   href={href(path, sp, { servico: s.id })}
-                  className="flex h-full flex-col rounded-xl border border-line bg-surface p-5 transition-colors hover:border-gold"
+                  className={CARTAO}
                 >
-                  <span className="font-semibold">{s.name}</span>
-                  <span className="mt-1 text-sm text-muted">{s.description}</span>
-                  <span className="mt-4 flex items-baseline gap-2">
-                    <span className="font-semibold">{formatBRL(fullCents)}</span>
-                    <span className="text-sm text-muted">· {s.durationMin} min</span>
+                  <span className="text-xl font-bold">{s.name}</span>
+                  <span className="mt-1 text-fumo">{s.description}</span>
+                  <span className="mt-auto flex items-baseline justify-between gap-2 pt-4">
+                    <span className="titulo text-2xl">{formatBRL(fullCents)}</span>
+                    <span className="text-fumo">{s.durationMin} min</span>
                   </span>
                   {finalCents < fullCents ? (
-                    <span className="mt-2 text-sm text-gold">
+                    <span className="mt-2 font-semibold text-marca-texto">
                       {formatBRL(finalCents)} para membros
                     </span>
                   ) : null}
@@ -126,13 +146,14 @@ export default async function AgendarPage({
                 <li key={p.id}>
                   <Link
                     href={href(path, sp, { profissional: p.id })}
-                    className="flex h-full flex-col rounded-xl border border-line bg-surface p-5 transition-colors hover:border-gold"
+                    className={CARTAO}
                   >
-                    <span className="grid size-12 place-items-center rounded-full bg-gold/15 text-lg font-bold text-gold">
+                    <span aria-hidden
+                      className="titulo grid size-16 place-items-center rounded-full bg-marca text-2xl text-marca-sobre">
                       {(p.nickname ?? p.name).charAt(0)}
                     </span>
-                    <span className="mt-3 font-semibold">{p.name}</span>
-                    <span className="mt-1 text-sm text-muted">{p.bio}</span>
+                    <span className="mt-4 text-xl font-bold">{p.name}</span>
+                    <span className="mt-1 text-fumo">{p.bio}</span>
                   </Link>
                 </li>
               ))}
@@ -156,64 +177,55 @@ export default async function AgendarPage({
 
       {/* ------------------------------------------------------ 4. dados */}
       {step === 3 && service && professional && sp.horario ? (
-        <div className="max-w-lg">
+        <div className="max-w-xl">
           <Summary
             service={service.name}
             staff={professional.name}
             when={formatDateTime(sp.horario)}
           />
 
-          <form action={bookAppointment} className="space-y-4">
+          <form action={bookAppointment} className="space-y-5">
             <input type="hidden" name="slug" value={tenant.slug} />
             <input type="hidden" name="serviceId" value={service.id} />
             <input type="hidden" name="staffId" value={professional.id} />
             <input type="hidden" name="startsAt" value={sp.horario} />
 
-            <Field label="Seu nome">
-              <input name="name" required className={inputClass} placeholder="Nome e sobrenome" />
-            </Field>
+            <Campo rotulo="Seu nome">
+              <input name="name" required autoComplete="name" className={classeCampo} placeholder="Nome e sobrenome" />
+            </Campo>
 
-            <Field
-              label="Celular com DDD"
-              hint="Se você for do clube, o desconto entra automaticamente pelo telefone."
-            >
+            <Campo rotulo="Celular com DDD" dica="Se você for do clube, o desconto entra automaticamente pelo telefone.">
               <input
                 name="phone"
                 required
-                inputMode="tel"
-                className={inputClass}
-                placeholder="(11) 98888-0002"
+                type="tel"
+                autoComplete="tel"
+                className={classeCampo}
+                placeholder="(11) 90000-0000"
               />
-            </Field>
+            </Campo>
 
-            <Field label="Observação (opcional)">
+            <Campo rotulo="Observação (opcional)">
               <input
                 name="notes"
-                className={inputClass}
+                className={classeCampo}
                 placeholder="Ex.: máquina 2 nas laterais"
               />
-            </Field>
+            </Campo>
 
-            <div className="flex items-center justify-between rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm">
-              <span className="text-muted">Valor de tabela</span>
-              <span className="font-semibold">{formatBRL(service.priceCents)}</span>
+            <div className="flex items-baseline justify-between border-y-2 border-areia py-4">
+              <span className="text-fumo">Valor de tabela</span>
+              <span className="titulo text-2xl">{formatBRL(service.priceCents)}</span>
             </div>
 
-            <Button type="submit" className="w-full">
+            <button type="submit" className={classeBotao("tinta", "w-full text-lg")}>
               Confirmar agendamento
-            </Button>
+            </button>
           </form>
         </div>
       ) : null}
 
-      {step > 0 ? (
-        <p className="mt-8 text-sm">
-          <Link href={path} className="text-muted hover:text-gold">
-            ← Recomeçar
-          </Link>
-        </p>
-      ) : null}
-    </div>
+    </Faixa>
   );
 }
 
@@ -227,11 +239,20 @@ function Summary({
   when?: string;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap gap-2">
-      <Badge tone="muted">{service}</Badge>
-      {staff ? <Badge tone="muted">{staff}</Badge> : null}
-      {when ? <Badge>{when}</Badge> : null}
-    </div>
+    <p className="mb-7 text-lg text-fumo">
+      <strong className="text-tinta">{service}</strong>
+      {staff ? (
+        <>
+          {" "}
+          com <strong className="text-tinta">{staff}</strong>
+        </>
+      ) : null}
+      {when ? (
+        <>
+          , <strong className="text-tinta">{when}</strong>
+        </>
+      ) : null}
+    </p>
   );
 }
 
@@ -261,15 +282,14 @@ async function SlotPicker({
     <div>
       <Summary service={serviceName} staff={staffName} />
 
-      <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+      <div className="-mx-5 mb-7 flex gap-2 overflow-x-auto px-5 pb-3 sm:mx-0 sm:px-0">
         {dates.map((d) => (
           <Link
             key={d}
             href={href(path, sp, { data: d })}
-            className={`shrink-0 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
-              d === dateISO
-                ? "border-gold bg-gold/15 text-gold"
-                : "border-line text-muted hover:border-gold/50 hover:text-cream"
+            aria-current={d === dateISO ? "date" : undefined}
+            className={`shrink-0 rounded-full border-2 px-4 py-2.5 font-medium transition-colors ${
+              d === dateISO ? "border-tinta bg-tinta text-creme" : "border-areia bg-papel hover:border-tinta"
             }`}
           >
             {formatDateLabel(d)}
@@ -278,19 +298,19 @@ async function SlotPicker({
       </div>
 
       {slots.length === 0 ? (
-        <Card>
-          <p className="text-sm text-muted">
+        <Aviso tom="info">
+          <p>
             {staffName} não tem horário livre em {formatDateLabel(dateISO)}. Escolha outra
             data acima.
           </p>
-        </Card>
+        </Aviso>
       ) : (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
           {slots.map((slot) => (
             <li key={slot.startsAt}>
               <Link
                 href={href(path, sp, { horario: slot.startsAt })}
-                className="block rounded-lg border border-line bg-surface py-2.5 text-center text-sm font-semibold transition-colors hover:border-gold hover:text-gold"
+                className="block rounded-xl border-2 border-areia bg-papel py-3 text-center text-lg font-bold tabular-nums transition-colors hover:border-tinta hover:bg-marca hover:text-marca-sobre"
               >
                 {slot.label}
               </Link>
