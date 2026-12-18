@@ -2,6 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
+import { PAINEL_NO_AR } from "@/lib/planos-app";
+
 /**
  * Basic Auth nos painéis internos.
  *
@@ -113,7 +115,16 @@ async function panelSession(request: NextRequest): Promise<NextResponse> {
 }
 
 export async function middleware(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith("/painel")) return panelSession(request);
+  if (request.nextUrl.pathname.startsWith("/painel")) {
+    // Fase 2 ainda não publicada (migrations e Auth pendentes): some da internet.
+    if (!PAINEL_NO_AR && process.env.NODE_ENV === "production") {
+      return new NextResponse("Página não encontrada.", {
+        status: 404,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
+    return panelSession(request);
+  }
 
   const user = process.env.MJCLUB_ADMIN_USER;
   const password = process.env.MJCLUB_ADMIN_PASSWORD;

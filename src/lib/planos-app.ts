@@ -26,4 +26,4 @@ export const PRECO_POR_USUARIO = 29.9;
  * publicado sem ela, troque para `false`: a página deixa de prometer essas
  * funções e de mostrar a tela do painel.
  */
-export const PAINEL_NO_AR = true;
+export const PAINEL_NO_AR: boolean = false;

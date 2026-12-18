@@ -1,29 +1,25 @@
 # MJCLUB — imagem de produção do app Next.js.
 #
-# Três estágios para a imagem final não carregar nem o toolchain de build nem
+# Dois estágios para a imagem final não carregar nem o toolchain de build nem
 # as dependências de desenvolvimento.
-
-# ---------------------------------------------------------------- dependências
-FROM node:22-alpine AS deps
-WORKDIR /app
-
-# Só os manifestos primeiro: enquanto eles não mudam, o Docker reaproveita a
-# camada e o npm ci não roda de novo.
-COPY package.json package-lock.json ./
-RUN npm ci
 
 # ---------------------------------------------------------------------- build
 FROM node:22-alpine AS builder
 WORKDIR /app
 
-COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 # As variáveis do Supabase NÃO entram aqui. São lidas em tempo de execução
 # (ver src/lib/db/index.ts), então a mesma imagem serve para qualquer ambiente
 # e trocar de banco não exige rebuild.
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
+
+# Instala, compila e limpa na MESMA camada: antes o node_modules (650 MB) ficava
+# gravado duas vezes no disco do servidor, que vive cheio. Só o `standalone`
+# segue para a imagem final.
+RUN npm ci --no-audit --no-fund \
+ && npm run build \
+ && rm -rf node_modules /root/.npm .next/cache
 
 # --------------------------------------------------------------------- runner
 FROM node:22-alpine AS runner

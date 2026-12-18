@@ -97,13 +97,30 @@ const DUVIDAS = [
   },
 ];
 
-export default async function ProdutoPage() {
-  const plataforma = getPlatform();
+/** Banco parado demora a falhar (o cliente tenta de novo): ninguém espera por isso. */
+function comLimite<T>(tarefa: Promise<T>, ms: number): Promise<T> {
+  let relogio: ReturnType<typeof setTimeout>;
+  const limite = new Promise<never>((_, falhar) => {
+    relogio = setTimeout(() => falhar(new Error(`sem resposta em ${ms} ms`)), ms);
+  });
+  return Promise.race([tarefa, limite]).finally(() => clearTimeout(relogio));
+}
+
+async function lerVitrine() {
   // Slug reservado daria 404 em `/[slug]`: não entra na vitrine.
-  const barbearias = (await plataforma.listTenants()).filter((t) => slugValido(t.slug));
+  const barbearias = (await getPlatform().listTenants()).filter((t) => slugValido(t.slug));
   const vitrine = await Promise.all(
     barbearias.slice(0, 6).map(async (b) => ({ ...b, planos: await getRepository(b.id).listPlans() })),
   );
+  return { barbearias, vitrine };
+}
+
+export default async function ProdutoPage() {
+  // Banco fora do ar não derruba a página do produto: ela só perde a vitrine.
+  const { barbearias, vitrine } = await comLimite(lerVitrine(), 2500).catch((erro) => {
+    console.error("[site] vitrine indisponível:", erro);
+    return { barbearias: [], vitrine: [] } as Awaited<ReturnType<typeof lerVitrine>>;
+  });
   const exemplo = vitrine.find((b) => b.planos.length > 0) ?? null;
   const visita = barbearias[0] ?? null;
   const whatsapp = onlyDigits(process.env.MJCLUB_WHATSAPP_PARCEIROS ?? "");
