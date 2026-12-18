@@ -2,6 +2,9 @@ import { BarbeariaFooter, BarbeariaHeader } from "@/components/barbearia-chrome"
 import { getRepository, legacyTenantId } from "@/lib/db";
 import { brandStyle } from "@/lib/tenant";
 
+/** Lê o banco: monta na visita, nunca no build (banco parado derrubava a publicação). */
+export const dynamic = "force-dynamic";
+
 /**
  * `/entrar`, `/minha-conta`, `/admin` e `/parceiro` ainda são da MJ Barbearia:
  * o tenant vem de `MJCLUB_TENANT_ID` (ou do seed), como antes. Na fase 2 o login
