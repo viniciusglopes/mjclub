@@ -1,99 +1,38 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 
-import { Alert, Button, Card, Field, PageTitle, inputClass } from "@/components/ui";
+import { Card, PageTitle } from "@/components/ui";
 import { getRepository, legacyTenantId } from "@/lib/db";
 
-import { signInAsPartner, signInAsStaff, signInWithPhone } from "./actions";
+import { EntrarForm } from "./form";
 
 export const metadata: Metadata = { title: "Entrar" };
 
-export default async function EntrarPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ erro?: string }>;
-}) {
-  const { erro } = await searchParams;
-  const repo = getRepository(legacyTenantId());
-  const [tenant, partners] = await Promise.all([repo.getTenant(), repo.listPartners()]);
+export default async function EntrarPage() {
+  const tenant = await getRepository(legacyTenantId()).getTenant();
 
   return (
-    <div className="mx-auto max-w-lg">
-      <PageTitle
-        title="Entrar"
-        subtitle="Acesse sua carteirinha do clube ou o painel do seu estabelecimento."
-      />
-
-      {erro ? (
-        <div className="mb-6">
-          <Alert tone="error">{erro}</Alert>
-        </div>
-      ) : null}
+    <div className="mx-auto max-w-md">
+      <PageTitle title="Entrar" subtitle="Seus horários, seu histórico e seu clube em um lugar só." />
 
       <Card>
-        <h2 className="font-bold">Sou membro do clube</h2>
-        <form action={signInWithPhone} className="mt-4 space-y-4">
-          <Field label="Celular com DDD">
-            <input
-              name="phone"
-              required
-              inputMode="tel"
-              className={inputClass}
-              placeholder="(11) 98888-0002"
-            />
-          </Field>
-          <Button type="submit" className="w-full">
-            Acessar minha carteirinha
-          </Button>
-        </form>
-        <p className="mt-4 text-sm text-muted">
-          Ainda não tem plano?{" "}
-          <Link href={`/${tenant.slug}/clube`} className="font-semibold text-gold hover:underline">
-            Conheça o clube
-          </Link>
-        </p>
+        <EntrarForm />
+        <ul className="mt-6 space-y-1 border-t border-line pt-4 text-sm text-muted">
+          <li>
+            <strong className="text-cream">Cliente:</strong> use o celular ou o CPF.
+          </li>
+          <li>
+            <strong className="text-cream">Equipe da barbearia:</strong> use o e-mail e a senha.
+          </li>
+        </ul>
       </Card>
 
-      {/* Sem parceiro ativo não há painel para abrir: o cartão some. */}
-      {partners.length > 0 ? (
-      <Card className="mt-4">
-        <h2 className="font-bold">Sou parceiro</h2>
-        <form action={signInAsPartner} className="mt-4 space-y-4">
-          <Field label="Estabelecimento">
-            <select name="slug" required className={inputClass}>
-              {partners.map((p) => (
-                <option key={p.id} value={p.slug}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Button type="submit" variant="outline" className="w-full">
-            Acessar painel do parceiro
-          </Button>
-        </form>
-      </Card>
-      ) : null}
-
-      <Card className="mt-4">
-        <h2 className="font-bold">Sou da equipe da {tenant.name}</h2>
-        <p className="mt-1 text-sm text-muted">
-          Agenda do dia, serviços e membros do clube.
-        </p>
-        <form action={signInAsStaff} className="mt-4">
-          <Button type="submit" variant="outline" className="w-full">
-            Abrir painel da barbearia
-          </Button>
-        </form>
-      </Card>
-
-      <div className="mt-6">
-        <Alert tone="info">
-          <strong className="text-cream">POC:</strong> o acesso aqui é apenas
-          identificação, sem senha nem código por SMS. Em produção isso vira login por
-          OTP no WhatsApp.
-        </Alert>
-      </div>
+      <p className="mt-6 text-center text-sm text-muted">
+        Primeira vez aqui?{" "}
+        <Link href={`/${tenant.slug}/agendar`} className="font-semibold text-gold hover:underline">
+          Agende um horário
+        </Link>
+      </p>
     </div>
   );
 }

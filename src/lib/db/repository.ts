@@ -1,4 +1,6 @@
 import type {
+  ClientIdentity,
+  CounterMembership,
   Appointment,
   AppointmentStatus,
   Membership,
@@ -67,6 +69,10 @@ export interface Repository {
   // ------------------------------------------------------------ pessoas
   getProfile(id: string): Promise<Profile | null>;
   getProfileByPhone(phone: string): Promise<Profile | null>;
+  /** Cliente desta barbearia pelo celular ou pelo CPF (só dígitos). */
+  findClient(by: { phone: string } | { cpf: string }): Promise<ClientIdentity | null>;
+  /** Plano ativo lançado no balcão para o cliente do cadastro da barbearia. */
+  getCounterMembership(customerId: string): Promise<CounterMembership | null>;
 
   // ------------------------------------------------------------ parceiros
   listPartners(): Promise<Partner[]>;

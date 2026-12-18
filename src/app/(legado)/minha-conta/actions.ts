@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { getRepository, legacyTenantId } from "@/lib/db";
-import { clearSession, getSession } from "@/lib/session";
+import { clearSession, getSession, isClientSession } from "@/lib/session";
 
 export async function signOut() {
   await clearSession();
@@ -20,13 +20,13 @@ export async function signOut() {
  */
 export async function redeemOffer(formData: FormData) {
   const session = await getSession();
-  if (session?.kind !== "member") redirect("/entrar");
+  if (!isClientSession(session)) redirect("/entrar");
 
   const offerId = String(formData.get("offerId") ?? "");
   const repo = getRepository(legacyTenantId());
 
   try {
-    const membership = await repo.getActiveMembership(session.profileId);
+    const membership = session.profileId ? await repo.getActiveMembership(session.profileId) : null;
     if (!membership) throw new Error("Você não tem um plano ativo.");
     await repo.createRedemption(offerId, membership.id);
   } catch (error) {

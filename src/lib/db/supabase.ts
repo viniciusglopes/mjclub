@@ -8,6 +8,8 @@ import {
 } from "../codes";
 import { onlyDigits } from "../format";
 import type {
+  ClientIdentity,
+  CounterMembership,
   Appointment,
   AppointmentStatus,
   Membership,
@@ -437,6 +439,47 @@ export class SupabaseRepository implements Repository {
       .eq("phone", onlyDigits(phone))
       .maybeSingle();
     return data ? toProfile(data) : null;
+  }
+
+  async findClient(by: { phone: string } | { cpf: string }): Promise<ClientIdentity | null> {
+    const base = this.db
+      .from("customers")
+      .select("id, full_name, phone, cpf")
+      .eq("tenant_id", this.tenantId)
+      .eq("active", true);
+    const { data: customer, error } = await (
+      "phone" in by ? base.eq("phone", by.phone) : base.eq("cpf", by.cpf)
+    ).maybeSingle();
+    if (error) throw new Error(error.message);
+
+    const phone = "phone" in by ? by.phone : (customer?.phone ?? null);
+    const profile = phone ? await this.getProfileByPhone(phone) : null;
+    // Perfil é de toda a plataforma: só conta aqui se tiver vínculo com ESTA barbearia.
+    const [last] = phone ? await this.listAppointmentsByPhone(phone) : [];
+    const membership = profile ? await this.getActiveMembership(profile.id) : null;
+    if (!customer && !last && !membership) return null;
+
+    return {
+      fullName: customer?.full_name ?? (membership ? profile!.fullName : last!.customerName),
+      phone,
+      cpf: customer?.cpf ?? null,
+      profileId: membership ? profile!.id : null,
+      customerId: customer?.id ?? null,
+    };
+  }
+
+  async getCounterMembership(customerId: string): Promise<CounterMembership | null> {
+    const { data, error } = await this.db
+      .from("customer_memberships")
+      .select("plan_id, member_code, current_period_end")
+      .eq("tenant_id", this.tenantId)
+      .eq("customer_id", customerId)
+      .eq("status", "active")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data
+      ? { planId: data.plan_id, memberCode: data.member_code, currentPeriodEnd: data.current_period_end }
+      : null;
   }
 
   async listPartners(): Promise<Partner[]> {

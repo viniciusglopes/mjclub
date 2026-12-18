@@ -39,6 +39,15 @@ export type Session =
   // A equipe não carrega profileId: o repositório já está preso a um tenant,
   // então "ser da equipe" é o bastante para o painel da POC.
   | { kind: "member"; profileId: string }
+  // Entrou pelo celular ou CPF. O perfil do clube online pode não existir: quem só
+  // agendou, ou foi cadastrado no balcão, também tem histórico para ver.
+  | {
+      kind: "client";
+      fullName: string;
+      phone: string | null;
+      profileId: string | null;
+      customerId: string | null;
+    }
   | { kind: "staff" }
   | { kind: "partner"; partnerId: string };
 
@@ -64,6 +73,13 @@ export async function getSession(): Promise<Session | null> {
   } catch {
     return null;
   }
+}
+
+/** Cliente ou membro do clube: quem pode abrir "Minha conta". */
+export function isClientSession(
+  session: Session | null,
+): session is Extract<Session, { kind: "member" | "client" }> {
+  return session?.kind === "member" || session?.kind === "client";
 }
 
 export async function setSession(session: Session): Promise<void> {

@@ -13,9 +13,9 @@ import {
 } from "@/components/ui";
 import { getRepository, legacyTenantId } from "@/lib/db";
 import { formatBRL, formatDateTime, formatPhone } from "@/lib/format";
-import { getSession } from "@/lib/session";
+import { getSession, isClientSession } from "@/lib/session";
 import { clubName } from "@/lib/tenant";
-import type { RedemptionStatus } from "@/lib/types";
+import type { AppointmentStatus, RedemptionStatus } from "@/lib/types";
 
 import { redeemOffer, signOut } from "./actions";
 
@@ -29,6 +29,14 @@ const STATUS_LABEL: Record<RedemptionStatus, { text: string; tone: "gold" | "gre
     canceled: { text: "Cancelado", tone: "muted" },
   };
 
+const VISITA: Record<AppointmentStatus, { text: string; tone: "gold" | "green" | "muted" | "red" }> = {
+  pending: { text: "Aguardando", tone: "muted" },
+  confirmed: { text: "Confirmado", tone: "gold" },
+  completed: { text: "Atendido", tone: "green" },
+  canceled: { text: "Cancelado", tone: "red" },
+  no_show: { text: "Não compareceu", tone: "red" },
+};
+
 export default async function MinhaContaPage({
   searchParams,
 }: {
@@ -36,21 +44,29 @@ export default async function MinhaContaPage({
 }) {
   const sp = await searchParams;
   const session = await getSession();
-  if (session?.kind !== "member") redirect("/entrar");
+  if (!isClientSession(session)) redirect("/entrar");
 
   const repo = getRepository(legacyTenantId());
   const [tenant, profile] = await Promise.all([
     repo.getTenant(),
-    repo.getProfile(session.profileId),
+    session.profileId ? repo.getProfile(session.profileId) : null,
   ]);
-  if (!profile) redirect("/entrar");
+  if (session.kind === "member" && !profile) redirect("/entrar");
 
-  const membership = await repo.getActiveMembership(profile.id);
+  const fullName = profile?.fullName ?? (session.kind === "client" ? session.fullName : "");
+  const phone = profile?.phone ?? (session.kind === "client" ? session.phone : null);
+  // `membership` é a assinatura online (resgata benefício); a do balcão só mostra a carteirinha.
+  const membership = profile ? await repo.getActiveMembership(profile.id) : null;
+  const card =
+    membership ??
+    (session.kind === "client" && session.customerId
+      ? await repo.getCounterMembership(session.customerId)
+      : null);
   const [plan, partners, offers, appointments, services, staff] = await Promise.all([
-    membership ? repo.getPlan(membership.planId) : null,
+    card ? repo.getPlan(card.planId) : null,
     repo.listPartners(),
     repo.listOffers(),
-    repo.listAppointmentsByPhone(profile.phone ?? ""),
+    phone ? repo.listAppointmentsByPhone(phone) : [],
     repo.listServices(),
     repo.listStaff(),
   ]);
@@ -60,12 +76,13 @@ export default async function MinhaContaPage({
 
   const upcoming = appointments.filter(
     (a) => new Date(a.startsAt) >= new Date() && a.status !== "canceled",
-  );
+  ).reverse();
+  const history = appointments.filter((a) => !upcoming.includes(a));
 
   return (
     <div className="space-y-12">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <PageTitle title={`Olá, ${profile.fullName.split(" ")[0]}`} />
+        <PageTitle title={`Olá, ${fullName.split(" ")[0]}`} />
         <form action={signOut}>
           <Button variant="ghost" type="submit">
             Sair
@@ -87,7 +104,7 @@ export default async function MinhaContaPage({
       <section>
         <h2 className="mb-4 text-xl font-bold tracking-tight">Sua carteirinha</h2>
 
-        {membership && plan ? (
+        {card && plan ? (
           <div className="max-w-md rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/15 via-surface to-surface p-6">
             <div className="flex items-start justify-between">
               <span className="text-xs font-bold uppercase tracking-[0.25em] text-gold">
@@ -100,17 +117,17 @@ export default async function MinhaContaPage({
             </div>
 
             <p className="mt-8 font-mono text-2xl font-bold tracking-[0.2em]">
-              {membership.memberCode}
+              {card.memberCode}
             </p>
 
             <div className="mt-6 flex items-end justify-between gap-4 text-sm">
               <div>
-                <p className="font-semibold">{profile.fullName}</p>
-                <p className="text-muted">{formatPhone(profile.phone ?? "")}</p>
+                <p className="font-semibold">{fullName}</p>
+                <p className="text-muted">{formatPhone(phone ?? "")}</p>
               </div>
               <p className="text-right text-muted">
-                {membership.currentPeriodEnd
-                  ? `Válida até ${formatDateTime(membership.currentPeriodEnd).split(" às")[0]}`
+                {card.currentPeriodEnd
+                  ? `Válida até ${formatDateTime(card.currentPeriodEnd).split(" às")[0]}`
                   : null}
               </p>
             </div>
@@ -164,6 +181,24 @@ export default async function MinhaContaPage({
           </ul>
         )}
       </section>
+
+      {/* ------------------------------------------------ histórico */}
+      {history.length > 0 ? (
+        <section>
+          <h2 className="mb-4 text-xl font-bold tracking-tight">Seu histórico</h2>
+          <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+            {history.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
+                <div>
+                  <p className="font-semibold">{services.find((s) => s.id === a.serviceId)?.name ?? "Serviço"}</p>
+                  <p className="text-sm text-muted">{formatDateTime(a.startsAt)}</p>
+                </div>
+                <Badge tone={VISITA[a.status].tone}>{VISITA[a.status].text}</Badge>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {/* ---------------------------------------------------- benefícios */}
       {membership ? (

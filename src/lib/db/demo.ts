@@ -6,6 +6,8 @@ import {
 } from "../codes";
 import { onlyDigits } from "../format";
 import type {
+  ClientIdentity,
+  CounterMembership,
   Appointment,
   AppointmentStatus,
   Membership,
@@ -227,6 +229,23 @@ export class DemoRepository implements Repository {
     return (
       store().profiles.find((p) => onlyDigits(p.phone ?? "") === digits) ?? null
     );
+  }
+
+  async findClient(by: { phone: string } | { cpf: string }): Promise<ClientIdentity | null> {
+    // A demonstração não guarda CPF.
+    if (!("phone" in by)) return null;
+    const profile = await this.getProfileByPhone(by.phone);
+    if (profile) {
+      return { fullName: profile.fullName, phone: by.phone, cpf: null, profileId: profile.id, customerId: null };
+    }
+    const [last] = await this.listAppointmentsByPhone(by.phone);
+    return last
+      ? { fullName: last.customerName, phone: by.phone, cpf: null, profileId: null, customerId: null }
+      : null;
+  }
+
+  async getCounterMembership(): Promise<CounterMembership | null> {
+    return null;
   }
 
   async listPartners(): Promise<Partner[]> {

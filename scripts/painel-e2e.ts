@@ -467,7 +467,7 @@ async function main() {
     await page.waitForTimeout(800);
     assert.deepEqual(hits, []);
     assert.equal(popup, false);
-    await page.getByRole("link", { name: "Área da equipe" }).waitFor();
+    await page.getByRole("navigation", { name: "Rodapé" }).getByRole("link", { name: "Entrar" }).waitFor();
     await shot(page, "30_site_barbearia_desktop");
     await ctx.close();
   });

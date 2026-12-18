@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { PAINEL_NO_AR } from "@/lib/planos-app";
-import { getSession } from "@/lib/session";
+import { getSession, isClientSession } from "@/lib/session";
 import { isLegacyTenant, tenantInitials } from "@/lib/tenant";
 import type { Tenant } from "@/lib/types";
 
@@ -11,7 +11,7 @@ export async function TopoBarbearia({ tenant }: { tenant: Tenant }) {
   // Carteirinha e entrada do membro ainda são só da MJ.
   const legado = isLegacyTenant(tenant);
   const sessao = legado ? await getSession() : null;
-  const membro = sessao?.kind === "member";
+  const membro = isClientSession(sessao);
   const menu = [
     { href: `${base}/agendar`, nome: "Agendar" },
     { href: `${base}/clube`, nome: "Clube" },
@@ -37,7 +37,7 @@ export async function TopoBarbearia({ tenant }: { tenant: Tenant }) {
             href={membro ? "/minha-conta" : "/entrar"}
             className="shrink-0 rounded-full border-2 border-creme/50 px-4 py-2 font-semibold hover:border-creme"
           >
-            {membro ? "Minha carteirinha" : "Entrar"}
+            {membro ? "Minha conta" : "Entrar"}
           </Link>
         ) : (
           <Link
@@ -93,18 +93,15 @@ export function RodapeBarbearia({ tenant }: { tenant: Tenant }) {
             Clube
           </Link>
           {/* Áreas com senha: sempre sem prefetch, senão o navegador pede a senha sozinho. */}
-          {PAINEL_NO_AR ? (
+          {PAINEL_NO_AR && !legado ? (
             <Link href="/painel/entrar" prefetch={false} className="py-2 hover:text-marca-clara">
               Área da equipe
             </Link>
           ) : null}
           {legado ? (
             <>
-              <Link href="/parceiro" prefetch={false} className="py-2 hover:text-marca-clara">
-                Sou parceiro
-              </Link>
-              <Link href="/admin" prefetch={false} className="py-2 hover:text-marca-clara">
-                Barbearia
+              <Link href="/entrar" className="py-2 hover:text-marca-clara">
+                Entrar
               </Link>
             </>
           ) : null}

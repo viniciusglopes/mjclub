@@ -112,6 +112,22 @@ export type Membership = {
   currentPeriodEnd: string | null;
 };
 
+/** Cliente achado pelo celular ou pelo CPF, com ou sem perfil no clube online. */
+export type ClientIdentity = {
+  fullName: string;
+  phone: string | null;
+  cpf: string | null;
+  profileId: string | null;
+  customerId: string | null;
+};
+
+/** Plano lançado pela barbearia no painel: tem carteirinha, sem resgate online. */
+export type CounterMembership = {
+  planId: string;
+  memberCode: string;
+  currentPeriodEnd: string | null;
+};
+
 export type Profile = {
   id: string;
   fullName: string;

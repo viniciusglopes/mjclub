@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { getSession } from "@/lib/session";
+import { getSession, isClientSession } from "@/lib/session";
 import { isLegacyTenant, tenantInitials } from "@/lib/tenant";
 import type { Tenant } from "@/lib/types";
 
@@ -37,10 +37,10 @@ export async function BarbeariaHeader({ tenant }: { tenant: Tenant }) {
 
         {legacy ? (
           <Link
-            href={session?.kind === "member" ? "/minha-conta" : "/entrar"}
+            href={isClientSession(session) ? "/minha-conta" : "/entrar"}
             className="shrink-0 rounded-lg border border-line px-3.5 py-2 text-sm font-semibold hover:border-gold hover:text-gold"
           >
-            {session?.kind === "member" ? "Minha conta" : "Entrar"}
+            {isClientSession(session) ? "Minha conta" : "Entrar"}
           </Link>
         ) : (
           <Link
@@ -84,19 +84,9 @@ export function BarbeariaFooter({ tenant }: { tenant: Tenant }) {
           <Link href={`${base}/clube`} className="hover:text-gold">
             Clube
           </Link>
-          <Link href="/painel/entrar" prefetch={false} className="hover:text-gold">
-            Área da equipe
+          <Link href={legacy ? "/entrar" : "/painel/entrar"} prefetch={false} className="hover:text-gold">
+            {legacy ? "Entrar" : "Área da equipe"}
           </Link>
-          {legacy ? (
-            <>
-              <Link href="/parceiro" prefetch={false} className="hover:text-gold">
-                Sou parceiro
-              </Link>
-              <Link href="/admin" prefetch={false} className="hover:text-gold">
-                Barbearia
-              </Link>
-            </>
-          ) : null}
         </nav>
       </div>
     </footer>
