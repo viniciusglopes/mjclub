@@ -1,0 +1,26 @@
+schema: spec-driven
+
+# Contexto do projeto (lido pela IA ao criar artefatos).
+context: |
+  Projeto: MJClub, SaaS de barbearia com clube de benefícios. Primeira barbearia: MJ Barbearia.
+  O que faz: página do produto, site por barbearia em /<slug>, agendamento sem cadastro,
+  planos do clube com carteirinha, rede de parceiros com código de resgate e painel da equipe.
+  Pilha: Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tailwind v4, zod,
+  three.js só na abertura da página do produto. Banco: Postgres no Supabase (Auth, RLS, Storage).
+  Publicação: imagem Docker (Next standalone, Node 22) com sonda em /api/health.
+  Camada de dados: src/lib/db com dois drivers, `demo` (memória) e `supabase` (service role,
+  só no servidor). O painel (src/lib/painel) usa a sessão do usuário, então a RLS vale de verdade.
+  Papéis: visitante, cliente (celular ou CPF), equipe (owner, manager, barber) e parceiro.
+  Áreas que ainda são só da MJ ("legado"): /entrar, /minha-conta, /admin e /parceiro.
+  Cuidados: o tenant sai sempre do slug resolvido no servidor, nunca do formulário; preço é
+  sempre recalculado no servidor; a service role nunca vai ao navegador; telefone e CPF são
+  dados pessoais e não entram em documentação; não há cobrança online.
+  Fuso: America/Sao_Paulo (-03:00 fixo). Dinheiro em centavos inteiros.
+  Idioma: português do Brasil. Nos specs, SHALL/MUST em inglês porque o validador exige.
+
+rules:
+  proposal:
+    - Escrever em português, curto (Por quê / O que muda / Impacto / Pendências)
+  specs:
+    - Descrever o comportamento atual confirmado no código, não planos
+    - Nunca incluir segredo, telefone, CPF ou nome de cliente real
