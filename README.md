@@ -152,6 +152,10 @@ psql "$DATABASE_URL" -f supabase/seeds/demo_users.sql
 `/painel` é o login da equipe (Supabase Auth, via `tenant_members`). As consultas usam a
 sessão do usuário, então a RLS vale de verdade. `/admin` e `/parceiro` seguem com Basic Auth.
 
+**Custos** (`/painel/<slug>/custos`, só dono e gerente): custo e lucro por cliente, ponto de equilíbrio,
+despesas, contas fixas e mensalidades. As contas ficam em `src/lib/painel/custos.ts`. Taxa e comissão são
+congeladas em cada registro; salvar os ajustes recalcula só o mês atual, no horário de Brasília.
+
 Teste com Postgres, GoTrue, PostgREST e Storage em containers próprios (Node 22):
 
 ```bash

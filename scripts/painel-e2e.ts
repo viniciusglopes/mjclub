@@ -129,11 +129,22 @@ async function main() {
   await check("detalhe abre em modal e o status muda", async () => {
     const { page } = owner;
     await page.getByRole("button", { name: /Carlos Lima/ }).click();
-    await dialog(page).getByRole("button", { name: "Marcar atendido" }).waitFor();
+    await dialog(page).getByText("Marcar atendido: como o cliente pagou?").waitFor();
     await shot(page, "03_agenda_modal_desktop");
-    await dialog(page).getByRole("button", { name: "Marcar atendido" }).click();
+    await dialog(page).getByRole("button", { name: "Crédito", exact: true }).click();
     await page.locator("li", { hasText: "Carlos Lima" }).getByText("Atendido", { exact: true }).waitFor({ timeout: 10000 });
     await dialog(page).waitFor({ state: "detached", timeout: 5000 });
+  });
+  await check("atendido mostra como foi pago e o dono corrige", async () => {
+    const { page } = owner;
+    await page.getByRole("button", { name: /Carlos Lima/ }).click();
+    await dialog(page).getByText("Pagamento: Crédito").waitFor();
+    await dialog(page).getByRole("button", { name: "Pix", exact: true }).click();
+    await dialog(page).waitFor({ state: "detached", timeout: 10000 });
+    await page.getByRole("button", { name: /Carlos Lima/ }).click();
+    await dialog(page).getByText("Pagamento: Pix").waitFor();
+    await dialog(page).getByRole("button", { name: "Crédito", exact: true }).click();
+    await dialog(page).waitFor({ state: "detached", timeout: 10000 });
   });
   await check("novo agendamento no balcão e horário ocupado com erro no campo", async () => {
     const { page } = owner;
@@ -233,7 +244,7 @@ async function main() {
     await shot(page, "09_barbearia_desktop");
     const pub = await owner.ctx.newPage();
     await pub.goto(`${BASE}/${A.slug}`);
-    await pub.getByText("Rua das Navalhas, 100").waitFor();
+    await pub.getByText("Rua das Navalhas, 100").first().waitFor();
     const ok = await pub.locator('img[alt^="Foto da"]').first().evaluate((el: HTMLImageElement) => el.decode().then(() => el.naturalWidth > 0));
     assert.ok(ok, "foto não carregou no site");
     await pub.close();
@@ -263,6 +274,93 @@ async function main() {
     await d.getByRole("button", { name: "Salvar" }).click();
     await page.locator("li", { hasText: "Corte masculino" }).getByText("47,00").waitFor({ timeout: 10000 });
     await shot(page, "11_servicos_desktop");
+  });
+
+  // Conta feita à mão: 1 atendimento de R$ 45,00 no crédito (5%) com comissão de 50% sobre o líquido.
+  await check("custos: ajustes salvam e recalculam o mês atual", async () => {
+    const { page } = owner;
+    await page.goto(`${BASE}${PANEL}/custos`);
+    await page.getByText("Mês em andamento.").waitFor();
+    await page.getByRole("link", { name: "Ajustes" }).click();
+    await page.waitForURL(/parte=ajustes/);
+    await page.locator('input[name="credito"]').fill("150");
+    await page.getByRole("button", { name: "Salvar ajustes" }).click();
+    await page.getByText("De 0 a 100").waitFor({ timeout: 10000 });
+    await page.locator('input[name="credito"]').fill("5");
+    await page.locator('input[name="pix"]').fill("1");
+    await page.locator(`input[name="pct_${A.staff2}"]`).fill("50");
+    await page.getByRole("button", { name: "Salvar ajustes" }).click();
+    await page.getByText("O mês atual foi recalculado.").waitFor({ timeout: 10000 });
+    await page.reload();
+    assert.equal(await page.locator('input[name="credito"]').inputValue(), "5");
+    await shot(page, "40_custos_ajustes_desktop");
+    await page.goto(`${BASE}${PANEL}/custos`);
+    // taxa 2,25 + comissão 21,38 (42,75 × 50%) = custo 23,63; lucro 21,37
+    await page.locator("main").getByText("R$ 23,63").first().waitFor();
+    await page.locator("main").getByText("R$ 21,37").first().waitFor();
+  });
+  await check("custos: despesa e conta fixa entram na conta", async () => {
+    const { page } = owner;
+    await page.goto(`${BASE}${PANEL}/custos?parte=despesas`);
+    await page.getByRole("button", { name: "Nova conta fixa" }).click();
+    let d = dialog(page);
+    await d.locator('input[name="name"]').fill("Internet da loja");
+    await d.locator('select[name="category"]').selectOption("Internet e telefone");
+    await d.locator('input[name="amount"]').fill("10,00");
+    await d.locator('input[name="day"]').fill("10");
+    await d.getByRole("button", { name: "Salvar" }).click();
+    await page.getByRole("button", { name: /Internet da loja.*vence/ }).waitFor({ timeout: 10000 });
+    await page.getByRole("button", { name: "Nova despesa" }).click();
+    d = dialog(page);
+    await d.getByRole("button", { name: "Salvar" }).click();
+    await d.getByText("Informe o valor.").waitFor({ timeout: 10000 });
+    await shot(page, "41_custos_despesa_modal_desktop");
+    await d.locator('input[name="description"]').fill("Lâminas");
+    await d.locator('select[name="category"]').selectOption("Produtos de bancada");
+    await d.locator('input[name="amount"]').fill("3,00");
+    await d.locator('select[name="payment"]').selectOption("pix");
+    await d.getByRole("button", { name: "Salvar" }).click();
+    await page.getByRole("button", { name: /Lâminas/ }).waitFor({ timeout: 10000 });
+    // 23,63 + 3,00 + 10,00 ainda não pagos = 36,63; equilíbrio = teto(10 / 18,37) = 1
+    await page.goto(`${BASE}${PANEL}/custos`);
+    await page.locator("main").getByText("R$ 36,63").first().waitFor();
+    await page.getByText("1 no mês").waitFor();
+    await page.goto(`${BASE}${PANEL}/custos?parte=despesas`);
+    await page.getByRole("button", { name: /Internet da loja.*vence/ }).click();
+    d = dialog(page);
+    await d.locator('select[name="payment"]').selectOption("pix");
+    await d.getByRole("button", { name: "Registrar pagamento" }).click();
+    await page.getByText("Nenhuma conta fixa pendente neste mês.").waitFor({ timeout: 10000 });
+    await shot(page, "42_custos_despesas_desktop");
+    // Paga deixa de ser pendente e vira despesa: o custo não muda.
+    await page.goto(`${BASE}${PANEL}/custos`);
+    await page.locator("main").getByText("R$ 36,63").first().waitFor();
+  });
+  await check("custos: mensalidade recebida entra no ticket", async () => {
+    const { page } = owner;
+    await page.goto(`${BASE}${PANEL}/custos?parte=mensalidades`);
+    await page.getByRole("button", { name: /João Pereira/ }).click();
+    const d = dialog(page);
+    await d.locator('input[name="amount"]').fill("100,00");
+    await d.locator('select[name="payment"]').selectOption("pix");
+    await d.locator('select[name="staff"]').selectOption(A.staff2);
+    await shot(page, "43_custos_mensalidade_modal_desktop");
+    await d.getByRole("button", { name: "Registrar recebimento" }).click();
+    await page.locator("li", { hasText: "João Pereira" }).getByText("R$ 100,00").waitFor({ timeout: 10000 });
+    await shot(page, "44_custos_mensalidades_desktop");
+    // ticket 145,00; custo 36,63 + 1,00 + 49,50 = 87,13
+    await page.goto(`${BASE}${PANEL}/custos`);
+    await page.locator("main").getByText("R$ 145,00").first().waitFor();
+    await page.locator("main").getByText("R$ 87,13").first().waitFor();
+    await shot(page, "45_custos_cliente_desktop");
+    if (PRINTS) await page.screenshot({ path: `${PRINTS}/46_custos_cliente_inteiro_desktop.png`, fullPage: true });
+  });
+  await check("custos: mês anterior sem atendimento não quebra nem divide por zero", async () => {
+    const { page } = owner;
+    await page.getByRole("link", { name: "Mês anterior" }).click();
+    await page.getByText("Nenhum atendimento concluído neste mês").waitFor();
+    assert.ok(!/NaN|Infinity/.test(await page.locator("main").innerText()));
+    await shot(page, "47_custos_mes_vazio_desktop");
   });
 
   let tempPassword = "";
@@ -313,15 +411,15 @@ async function main() {
     assert.ok(!html.includes("Carlos Lima"), "atendimento do colega no HTML");
     await shot(page, "14_agenda_barbeiro_desktop");
   });
-  await check("menu do barbeiro não tem Produtos, Serviços, Equipe nem Barbearia", async () => {
+  await check("menu do barbeiro não tem Custos, Produtos, Serviços, Equipe nem Barbearia", async () => {
     const { page } = barber;
-    for (const name of ["Produtos", "Serviços", "Equipe", "Barbearia"]) {
+    for (const name of ["Custos", "Produtos", "Serviços", "Equipe", "Barbearia"]) {
       assert.equal(await page.getByRole("link", { name, exact: true }).count(), 0, name);
     }
   });
   await check("endereço digitado na mão volta para a agenda", async () => {
     const { page } = barber;
-    for (const path of ["servicos", "equipe", "barbearia", "produtos"]) {
+    for (const path of ["custos", "servicos", "equipe", "barbearia", "produtos"]) {
       await page.goto(`${BASE}${PANEL}/${path}`);
       assert.ok(page.url().endsWith(PANEL), `${path}: ${page.url()}`);
     }
@@ -406,6 +504,10 @@ async function main() {
     ["/equipe", "25_equipe_celular"],
     ["/horarios", "26_horarios_celular"],
     ["/barbearia", "27_barbearia_celular"],
+    ["/custos", "50_custos_cliente_celular"],
+    ["/custos?parte=despesas", "51_custos_despesas_celular"],
+    ["/custos?parte=mensalidades", "52_custos_mensalidades_celular"],
+    ["/custos?parte=ajustes", "53_custos_ajustes_celular"],
   ] as const) {
     await check(`${path || "/agenda"} cabe no celular`, async () => {
       await phoneOwner.page.goto(`${BASE}${PANEL}${path}`);
@@ -426,6 +528,13 @@ async function main() {
     await dialog(phoneOwner.page).locator("select").first().selectOption({ index: 1 });
     await noSideScroll(phoneOwner.page);
     await shot(phoneOwner.page, "28_venda_modal_celular");
+  });
+  await check("forma de pagamento na agenda cabe no celular", async () => {
+    await phoneOwner.page.goto(`${BASE}${PANEL}`);
+    await phoneOwner.page.getByRole("button", { name: /Bruno Martins/ }).click();
+    await dialog(phoneOwner.page).getByRole("button", { name: "Plano do clube" }).waitFor();
+    await noSideScroll(phoneOwner.page);
+    await shot(phoneOwner.page, "54_agenda_pagamento_celular");
   });
   const phoneBarber = await session(browser, USERS.barbeiroA.email, MOBILE);
   await check("agenda do barbeiro no celular", async () => {

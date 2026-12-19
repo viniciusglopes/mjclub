@@ -331,6 +331,95 @@ async function main() {
     assert.equal((await repoDonoA.listProducts()).find((p) => p.id === A.product)!.stockQty, before - 1);
   });
 
+  console.log("— custos —");
+  const mesAtual = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
+  const regras = {
+    fees: { dinheiro: 0, pix: 1, debito: 1.99, credito: 5 },
+    commissionOnNet: true,
+    workDays: 26,
+    commissions: { [A.staff1]: 50, [A.staff2]: 40 },
+  };
+  await check("dono salva taxas e comissões; gerente lê o mesmo", async () => {
+    await repoDonoA.saveFinanceRules(regras);
+    const lidas = await repoGerA.getFinanceRules();
+    assert.deepEqual(lidas.fees, regras.fees);
+    assert.deepEqual(lidas.commissions, regras.commissions);
+  });
+  await check("barbeiro e outra barbearia NÃO salvam taxas nem comissões de A", async () => {
+    await rejects(() => repoBarA.saveFinanceRules(regras));
+    await rejects(() => new PainelRepo(donoB, A.tenant).saveFinanceRules(regras));
+    await rejects(() => repoDonoB.saveFinanceRules(regras)); // profissionais de A
+  });
+  await check("barbeiro conclui o próprio com forma de pagamento; repetir não muda nada", async () => {
+    const mine = (await repoBarA.listAppointments(day))[1];
+    await repoBarA.completeAppointment(mine.id, "credito");
+    await repoBarA.completeAppointment(mine.id, "credito");
+    const row = (await repoDonoA.listCompleted(day)).find((a) => a.id === mine.id)!;
+    assert.deepEqual(row.cost, { chargedCents: 4500, feeCents: 225, commissionCents: 2138 });
+    await rejects(() => repoBarA.completeAppointment(mine.id, "pix"));
+  });
+  await check("barbeiro NÃO conclui o do colega; dono B NÃO conclui o de A", async () => {
+    const [other] = await repoBar2A.listAppointments(day);
+    await rejects(() => repoBarA.completeAppointment(other.id, "pix"));
+    await rejects(() => repoDonoB.completeAppointment(other.id, "pix"));
+  });
+  await check("atendido antigo aparece sem forma de pagamento", async () => {
+    const rows = await repoGerA.listCompleted(day);
+    assert.equal(rows.filter((a) => a.cost === null).length, 1);
+  });
+  await check("conta fixa: gerente cadastra e paga; a segunda vez no mês é recusada", async () => {
+    await repoGerA.saveRecurring(null, { name: "Aluguel", category: "Aluguel", amountCents: 200000, dueDay: 5, active: true });
+    const [bill] = await repoGerA.listRecurring();
+    assert.equal(bill.createdMonth, mesAtual);
+    const pay = { recurringId: bill.id, spentOn: `${mesAtual}-01`, category: "Aluguel", description: "Aluguel", amountCents: 200000, paymentMethod: "pix" };
+    await repoGerA.addExpense(pay);
+    await rejects(() => repoGerA.addExpense(pay));
+    const [paid] = await repoGerA.listExpenses(mesAtual);
+    await repoGerA.cancelExpense(paid.id);
+    assert.equal((await repoGerA.listExpenses(mesAtual)).length, 0);
+    await repoGerA.addExpense(pay);
+  });
+  await check("mensalidade: recebe uma vez por mês, com taxa e comissão congeladas", async () => {
+    const [member] = await repoDonoA.listCustomers({ club: true });
+    const input = { membershipId: member.membership!.id, mes: mesAtual, amountCents: 10000, paymentMethod: "pix" as const, paidOn: `${mesAtual}-01`, staffId: A.staff1 };
+    await rejects(() => repoBarA.receiveMembershipPayment(input));
+    await rejects(() => repoDonoB.receiveMembershipPayment(input));
+    await rejects(() => repoDonoA.receiveMembershipPayment({ ...input, staffId: B.staff }));
+    await repoDonoA.receiveMembershipPayment(input);
+    await rejects(() => repoDonoA.receiveMembershipPayment(input));
+    const [paid] = await repoDonoA.listMembershipPayments(mesAtual);
+    assert.deepEqual([paid.customerName, paid.feeCents, paid.commissionCents], ["João Pereira", 100, 4950]);
+    await rejects(() => repoBarA.cancelMembershipPayment(paid.id));
+  });
+  await check("nem o dono grava taxa e comissão direto na tabela", async () => {
+    await refused(() => donoA.from("appointment_costs").update({ fee_cents: 0 }).eq("tenant_id", A.tenant));
+    await refused(() => donoA.from("membership_payments").update({ fee_cents: 0 }).eq("tenant_id", A.tenant));
+    await refused(() => donoA.from("expenses").delete().eq("tenant_id", A.tenant));
+  });
+  const custosTables = ["finance_settings", "staff_commissions", "recurring_expenses", "expenses", "membership_payments", "appointment_costs"];
+  await check("controle positivo: dono e gerente de A leem as seis tabelas", async () => {
+    for (const db of [donoA, gerA]) {
+      for (const table of custosTables) {
+        const { data, error } = await db.from(table).select("*");
+        assert.ok(!error && data!.length > 0, `${table}: ${error?.message ?? "vazia"}`);
+      }
+    }
+  });
+  for (const [who, db] of [["barbeiro", barA], ["dono de B", donoB], ["visitante", anon]] as const) {
+    await check(`${who} não lê nenhuma tabela de custos de A`, async () => {
+      for (const table of custosTables) {
+        const { data, error } = await db.from(table).select("*").eq("tenant_id", A.tenant);
+        assert.ok(error || data?.length === 0, `${table}: ${data?.length} linha(s)`);
+      }
+    });
+  }
+  await check("visitante não chama as funções de custos", async () => {
+    const id = crypto.randomUUID();
+    await refused(() => anon.rpc("complete_appointment", { p_appointment: id, p_payment: "pix" }));
+    await refused(() => anon.rpc("cancel_expense", { p_id: id }));
+    await refused(() => anon.rpc("cancel_membership_payment", { p_id: id }));
+  });
+
   console.log("— acesso desativado e dono —");
   await check("desativar o acesso corta o barbeiro na hora", async () => {
     await repoDonoA.updateMember(USERS.barbeiro2A.id, { active: false });

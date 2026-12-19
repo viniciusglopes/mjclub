@@ -6,8 +6,18 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { generateMemberCode, memberCodePrefix } from "@/lib/codes";
+import { todayInSP } from "@/lib/availability";
 import { onlyDigits } from "@/lib/format";
 import { createTeamUser, findProfileByEmail, resetTeamPassword } from "@/lib/painel/admin";
+import {
+  CATEGORIAS,
+  FORMAS,
+  FORMAS_ATENDIMENTO,
+  isMes,
+  nomeDoMes,
+  parsePercent,
+  type Forma,
+} from "@/lib/painel/custos";
 import {
   canManage,
   corLegivel,
@@ -41,6 +51,9 @@ function friendly(err: unknown): ActionState {
   if (msg.includes("appointments_no_overlap")) return fields({ time: "Esse horário já está ocupado." });
   if (msg.includes("customer_memberships_one_active")) return failure("Este cliente já está no clube.");
   if (msg.includes("tenant_members_pkey")) return fields({ email: "Esta pessoa já está na equipe." });
+  if (msg.includes("expenses_recurring_month_key")) return failure("Esta conta já foi paga neste mês.");
+  if (msg.includes("membership_payments_one_per_month")) return failure("Esta mensalidade já foi recebida neste mês.");
+  if (msg.includes("forma de pagamento.") || msg.includes("Este atendimento foi cancelado")) return failure(msg);
   if (msg.includes("Estoque insuficiente") || msg.includes("dono ativo") || msg.includes("Produto indisponível")) {
     return failure(msg);
   }
@@ -119,7 +132,20 @@ export async function setAppointmentStatus(_: ActionState, data: FormData): Prom
   return guarded(data, anyone, async ({ repo }) => {
     const status = str(data, "status") as AppointmentStatus;
     if (!uuid.safeParse(str(data, "id")).success || !STATUSES.includes(status)) return failure("Pedido inválido.");
+    // Concluir passa por `completeAppointment`, que registra a forma de pagamento.
+    if (status === "completed") return failure("Escolha a forma de pagamento para marcar como atendido.");
     await repo.setAppointmentStatus(str(data, "id"), status);
+    return success();
+  });
+}
+
+export async function completeAppointment(_: ActionState, data: FormData): Promise<ActionState> {
+  return guarded(data, anyone, async ({ repo }) => {
+    const payment = str(data, "payment");
+    if (!uuid.safeParse(str(data, "id")).success || !FORMAS_ATENDIMENTO.some((f) => f.id === payment)) {
+      return failure("Pedido inválido.");
+    }
+    await repo.completeAppointment(str(data, "id"), payment);
     return success();
   });
 }
@@ -507,5 +533,143 @@ export async function cancelMembership(_: ActionState, data: FormData): Promise<
   return guarded(data, canManage, async ({ repo }) => {
     await repo.cancelMembership(str(data, "id"));
     return success();
+  });
+}
+
+// ------------------------------------------------------------------ custos
+
+const isForma = (v: string): v is Forma => FORMAS.some((f) => f.id === v);
+
+/** Valor, forma e data: iguais em despesa, conta fixa paga e mensalidade. */
+function paymentInput(data: FormData, errors: Record<string, string>) {
+  const amountCents = parseBRLToCents(str(data, "amount")) ?? 0;
+  const payment = str(data, "payment");
+  const date = str(data, "date");
+  if (amountCents <= 0) errors.amount = "Informe o valor.";
+  if (!isForma(payment)) errors.payment = "Escolha a forma.";
+  if (!isDateISO(date)) errors.date = "Data inválida.";
+  else if (date > todayInSP()) errors.date = "A data não pode ser no futuro.";
+  return { amountCents, payment: payment as Forma, date };
+}
+
+export async function saveExpense(_: ActionState, data: FormData): Promise<ActionState> {
+  return guarded(data, canManage, async ({ repo }) => {
+    const errors: Record<string, string> = {};
+    const { amountCents, payment, date } = paymentInput(data, errors);
+    const description = str(data, "description");
+    const category = str(data, "category");
+    if (description.length < 2) errors.description = "Informe a descrição.";
+    if (!CATEGORIAS.includes(category)) errors.category = "Escolha a categoria.";
+    if (Object.keys(errors).length) return fields(errors);
+    await repo.addExpense({ recurringId: null, spentOn: date, category, description, amountCents, paymentMethod: payment });
+    return success();
+  });
+}
+
+export async function payRecurring(_: ActionState, data: FormData): Promise<ActionState> {
+  return guarded(data, canManage, async ({ repo }) => {
+    const mes = str(data, "mes");
+    const bill = (await repo.listRecurring()).find((r) => r.id === str(data, "id"));
+    if (!bill || !isMes(mes)) return failure("Pedido inválido.");
+    const errors: Record<string, string> = {};
+    const { amountCents, payment, date } = paymentInput(data, errors);
+    // A data decide de qual mês é a conta: fora dele, quitaria o mês errado.
+    if (!errors.date && !date.startsWith(mes)) errors.date = `Use uma data de ${nomeDoMes(mes).toLowerCase()}.`;
+    if (Object.keys(errors).length) return fields(errors);
+    await repo.addExpense({
+      recurringId: bill.id,
+      spentOn: date,
+      category: bill.category,
+      description: bill.name,
+      amountCents,
+      paymentMethod: payment,
+    });
+    return success();
+  });
+}
+
+export async function cancelExpense(_: ActionState, data: FormData): Promise<ActionState> {
+  return guarded(data, canManage, async ({ repo }) => {
+    if (!uuid.safeParse(str(data, "id")).success) return failure("Pedido inválido.");
+    await repo.cancelExpense(str(data, "id"));
+    return success();
+  });
+}
+
+export async function saveRecurring(_: ActionState, data: FormData): Promise<ActionState> {
+  return guarded(data, canManage, async ({ repo }) => {
+    const id = opt(data, "id");
+    if (id && !uuid.safeParse(id).success) return failure("Pedido inválido.");
+    const name = str(data, "name");
+    const category = str(data, "category");
+    const amountCents = parseBRLToCents(str(data, "amount")) ?? 0;
+    const dueDay = Number(str(data, "day"));
+    const errors: Record<string, string> = {};
+    if (name.length < 2) errors.name = "Informe o nome.";
+    if (!CATEGORIAS.includes(category)) errors.category = "Escolha a categoria.";
+    if (amountCents <= 0) errors.amount = "Informe o valor.";
+    if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) errors.day = "Dia de 1 a 31.";
+    if (Object.keys(errors).length) return fields(errors);
+    await repo.saveRecurring(id, { name, category, amountCents, dueDay, active: data.get("active") === "on" });
+    return success();
+  });
+}
+
+export async function receiveMembership(_: ActionState, data: FormData): Promise<ActionState> {
+  return guarded(data, canManage, async ({ repo }) => {
+    const mes = str(data, "mes");
+    const staffId = opt(data, "staff");
+    if (
+      !uuid.safeParse(str(data, "id")).success ||
+      (staffId && !uuid.safeParse(staffId).success) ||
+      !isMes(mes) ||
+      mes > todayInSP().slice(0, 7)
+    ) {
+      return failure("Pedido inválido.");
+    }
+    const errors: Record<string, string> = {};
+    const { amountCents, payment, date } = paymentInput(data, errors);
+    if (Object.keys(errors).length) return fields(errors);
+    await repo.receiveMembershipPayment({
+      membershipId: str(data, "id"),
+      mes,
+      amountCents,
+      paymentMethod: payment,
+      paidOn: date,
+      staffId,
+    });
+    return success();
+  });
+}
+
+export async function cancelMembershipPayment(_: ActionState, data: FormData): Promise<ActionState> {
+  return guarded(data, canManage, async ({ repo }) => {
+    if (!uuid.safeParse(str(data, "id")).success) return failure("Pedido inválido.");
+    await repo.cancelMembershipPayment(str(data, "id"));
+    return success();
+  });
+}
+
+export async function saveFinanceRules(_: ActionState, data: FormData): Promise<ActionState> {
+  return guarded(data, canManage, async ({ repo }) => {
+    const errors: Record<string, string> = {};
+    const pct = (key: string) => {
+      const v = parsePercent(str(data, key) || "0");
+      if (v === null) errors[key] = "De 0 a 100, com até 2 casas.";
+      return v ?? 0;
+    };
+    const fees = { dinheiro: pct("dinheiro"), pix: pct("pix"), debito: pct("debito"), credito: pct("credito") };
+    const workDays = Number(str(data, "workDays"));
+    if (!Number.isInteger(workDays) || workDays < 1 || workDays > 31) errors.workDays = "De 1 a 31.";
+    const commissions: Record<string, number> = {};
+    for (const key of data.keys()) {
+      if (!key.startsWith("pct_")) continue;
+      const id = key.slice(4);
+      if (!uuid.safeParse(id).success) return failure("Pedido inválido.");
+      commissions[id] = pct(key);
+    }
+    if (Object.keys(errors).length) return fields(errors);
+    await repo.saveFinanceRules({ fees, commissionOnNet: data.get("onNet") === "on", workDays, commissions });
+    return success("Ajustes salvos. O mês atual foi recalculado.");
   });
 }

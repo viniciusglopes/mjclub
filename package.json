@@ -16,7 +16,7 @@
     "stack:up": "bash scripts/stack-local.sh up && tsx --env-file=.env.stack scripts/stack-seed.ts",
     "stack:down": "bash scripts/stack-local.sh down",
     "test:painel": "tsx --env-file=.env.stack scripts/painel-rls.ts",
-    "test:painel:rules": "tsx scripts/painel-rules.ts",
+    "test:painel:rules": "tsx scripts/painel-rules.ts && tsx scripts/painel-custos.ts",
     "test:painel:e2e": "tsx --env-file=.env.stack scripts/painel-e2e.ts",
     "painel:criar-dono": "tsx scripts/criar-dono.ts"
   },

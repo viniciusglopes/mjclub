@@ -53,7 +53,7 @@ cmd_test() {
   echo "   seeds/demo_users.sql"
   psql_in mjclub_test < "$ROOT/supabase/seeds/demo_users.sql"
   echo "→ verificações"
-  for f in 01_helpers 02_constraints 03_rls 04_f2_rls; do
+  for f in 01_helpers 02_constraints 03_rls 04_f2_rls 05_custos_rls; do
     echo "--- $f"
     psql_in mjclub_test < "$ROOT/supabase/tests/$f.sql" 2>&1 | sed -E 's/^psql:[^ ]+ NOTICE: *//; s/^NOTICE: *//; s/^psql:[^ ]+ ERROR: */ERRO: /'
     [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "FALHOU em $f" >&2; exit 1; }

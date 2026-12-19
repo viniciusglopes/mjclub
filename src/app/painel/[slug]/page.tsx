@@ -3,11 +3,12 @@ import Link from "next/link";
 import { Badge, EmptyState, inputClass } from "@/components/ui";
 import { todayInSP } from "@/lib/availability";
 import { formatBRL, formatDateLabel, formatPhone, formatTime } from "@/lib/format";
-import { dayRange, isDateISO, phoneForRole, seesFullPhone, shiftDate } from "@/lib/painel/rules";
+import { formaLabel, FORMAS_ATENDIMENTO } from "@/lib/painel/custos";
+import { canManage, dayRange, isDateISO, phoneForRole, seesFullPhone, shiftDate } from "@/lib/painel/rules";
 import { requirePanel } from "@/lib/painel/session";
 import type { AppointmentStatus } from "@/lib/types";
 
-import { createAppointment, setAppointmentStatus } from "../actions";
+import { completeAppointment, createAppointment, setAppointmentStatus } from "../actions";
 import { addButton, Chips, PageHead, rowButton, rowList, WhatsappLink } from "../_ui/bits";
 import { ActionButton, ActionForm, FormField, Modal, TextField } from "../_ui/form";
 
@@ -40,6 +41,10 @@ export default async function AgendaPage({
     repo.listServices(true),
     repo.listStaff(true),
   ]);
+
+  const payments = canManage(role)
+    ? await repo.listPaymentMethods(appointments.filter((a) => a.status === "completed").map((a) => a.id))
+    : {};
 
   const nameOfStaff = (id: string) => {
     const s = staff.find((x) => x.id === id);
@@ -187,14 +192,31 @@ export default async function AgendaPage({
                       </div>
                     ) : null}
                   </dl>
+                  {open || (a.status === "completed" && canManage(role)) ? (
+                    <section className="mb-5">
+                      <h3 className="text-sm font-semibold">
+                        {open ? "Marcar atendido: como o cliente pagou?" : `Pagamento: ${formaLabel(payments[a.id] ?? null)}`}
+                      </h3>
+                      <p className="mb-3 mt-1 text-xs text-muted">
+                        {open
+                          ? "Plano do clube é para quem já paga a mensalidade."
+                          : "Toque em outra forma se precisar corrigir."}
+                      </p>
+                      <div className="flex flex-wrap items-start gap-2">
+                        {FORMAS_ATENDIMENTO.filter((f) => f.id !== payments[a.id]).map((f) => (
+                          <ActionButton
+                            key={f.id}
+                            action={completeAppointment}
+                            fields={{ slug: tenant.slug, id: a.id, payment: f.id }}
+                            label={f.label}
+                            tone={open ? "primary" : "outline"}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  ) : null}
                   {open ? (
-                    <div className="flex flex-wrap items-start gap-2">
-                      <ActionButton
-                        action={setAppointmentStatus}
-                        fields={{ slug: tenant.slug, id: a.id, status: "completed" }}
-                        label="Marcar atendido"
-                        tone="primary"
-                      />
+                    <div className="flex flex-wrap items-start gap-2 border-t border-line pt-4">
                       <ActionButton
                         action={setAppointmentStatus}
                         fields={{ slug: tenant.slug, id: a.id, status: "no_show" }}

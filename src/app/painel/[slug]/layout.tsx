@@ -29,6 +29,7 @@ export default async function PanelLayout({
     { href: `${base}/horarios`, label: "Horários", icon: "◷" },
     ...(canManage(role)
       ? [
+          { href: `${base}/custos`, label: "Custos", icon: "%" },
           { href: `${base}/produtos`, label: "Produtos", icon: "▤" },
           { href: `${base}/servicos`, label: "Serviços", icon: "✂" },
           { href: `${base}/equipe`, label: "Equipe", icon: "♟" },

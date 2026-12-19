@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { AppointmentStatus } from "../types";
+import { mudarMes, REGRAS_PADRAO, type AtendimentoBruto, type Forma, type Regras } from "./custos";
 import type { Role } from "./rules";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- linhas cruas do Postgres */
@@ -91,6 +92,7 @@ export type CustomerRow = {
     planId: string;
     planName: string;
     memberCode: string;
+    startedAt: string;
     currentPeriodEnd: string | null;
   } | null;
 };
@@ -114,6 +116,40 @@ export type SaleRow = {
   status: "completed" | "canceled";
   createdAt: string;
   items: { productName: string; qty: number; unitPriceCents: number }[];
+};
+
+export type CompletedRow = AtendimentoBruto & { id: string; customerName: string; startsAt: string };
+
+export type ExpenseRow = {
+  id: string;
+  recurringId: string | null;
+  spentOn: string;
+  category: string;
+  description: string;
+  amountCents: number;
+  paymentMethod: string;
+};
+
+export type RecurringRow = {
+  id: string;
+  name: string;
+  category: string;
+  amountCents: number;
+  dueDay: number;
+  active: boolean;
+  createdMonth: string;
+};
+
+export type MembershipPaymentRow = {
+  id: string;
+  membershipId: string;
+  customerName: string;
+  staffId: string | null;
+  paidOn: string;
+  paymentMethod: string;
+  amountCents: number;
+  feeCents: number;
+  commissionCents: number;
 };
 
 export type PhotoRow = { id: string; url: string };
@@ -222,6 +258,24 @@ export class PainelRepo {
         .eq("tenant_id", this.tenantId)
         .select("id"),
     );
+  }
+
+  /** Conclui e registra a forma de pagamento juntos: taxa e comissão saem do banco. */
+  async completeAppointment(id: string, payment: string) {
+    unwrap(await this.db.rpc("complete_appointment", { p_appointment: id, p_payment: payment }));
+  }
+
+  /** Forma de pagamento por atendimento. Para barbeiro a RLS devolve vazio. */
+  async listPaymentMethods(appointmentIds: string[]): Promise<Record<string, string>> {
+    if (appointmentIds.length === 0) return {};
+    const rows = unwrap(
+      await this.db
+        .from("appointment_costs")
+        .select("appointment_id, payment_method")
+        .eq("tenant_id", this.tenantId)
+        .in("appointment_id", appointmentIds),
+    );
+    return Object.fromEntries(rows.map((r: Row) => [r.appointment_id, r.payment_method]));
   }
 
   async createAppointment(input: {
@@ -489,7 +543,7 @@ export class PainelRepo {
     let q = this.db
       .from("customers")
       .select(
-        "*, customer_memberships(id, plan_id, member_code, status, current_period_end, plans(name))",
+        "*, customer_memberships(id, plan_id, member_code, status, started_at, current_period_end, plans(name))",
       )
       .eq("tenant_id", this.tenantId)
       .order("full_name");
@@ -517,6 +571,7 @@ export class PainelRepo {
               planId: m.plan_id,
               planName: m.plans?.name ?? "",
               memberCode: m.member_code,
+              startedAt: m.started_at,
               currentPeriodEnd: m.current_period_end,
             }
           : null,
@@ -618,5 +673,202 @@ export class PainelRepo {
         .order("sort_order"),
     );
     return rows.map((r: Row) => ({ id: r.id as string, name: r.name as string, priceCents: r.price_cents as number }));
+  }
+
+  // ---------------------------------------------------------------- custos
+
+  async getFinanceRules(): Promise<Regras> {
+    const [settings, commissions] = await Promise.all([
+      this.db.from("finance_settings").select("*").eq("tenant_id", this.tenantId),
+      this.db.from("staff_commissions").select("staff_id, service_pct").eq("tenant_id", this.tenantId),
+    ]);
+    const [s] = unwrap(settings) as Row[];
+    return {
+      ...(s
+        ? {
+            fees: {
+              dinheiro: Number(s.fee_dinheiro),
+              pix: Number(s.fee_pix),
+              debito: Number(s.fee_debito),
+              credito: Number(s.fee_credito),
+            },
+            commissionOnNet: s.commission_on_net,
+            workDays: s.work_days,
+          }
+        : REGRAS_PADRAO),
+      commissions: Object.fromEntries(unwrap(commissions).map((r: Row) => [r.staff_id, Number(r.service_pct)])),
+    };
+  }
+
+  async saveFinanceRules(rules: Regras) {
+    unwrap(
+      await this.db.rpc("save_finance_settings", {
+        p_tenant: this.tenantId,
+        p_dinheiro: rules.fees.dinheiro,
+        p_pix: rules.fees.pix,
+        p_debito: rules.fees.debito,
+        p_credito: rules.fees.credito,
+        p_on_net: rules.commissionOnNet,
+        p_work_days: rules.workDays,
+        p_commissions: Object.entries(rules.commissions).map(([staff_id, pct]) => ({ staff_id, pct })),
+      }),
+    );
+  }
+
+  /** Atendidos do período, em páginas: a API corta a resposta em 1.000 linhas sem avisar. */
+  async listCompleted(range: { fromISO: string; toISO: string }): Promise<CompletedRow[]> {
+    const size = 1000;
+    const all: Row[] = [];
+    for (let from = 0; ; from += size) {
+      const rows = unwrap(
+        await this.db
+          .from("appointments")
+          .select(
+            "id, staff_id, service_id, customer_name, starts_at, price_cents, appointment_costs(charged_cents, fee_cents, commission_cents)",
+          )
+          .eq("tenant_id", this.tenantId)
+          .eq("status", "completed")
+          .gte("starts_at", range.fromISO)
+          .lt("starts_at", range.toISO)
+          .order("starts_at")
+          .order("id")
+          .range(from, from + size - 1),
+      ) as Row[];
+      all.push(...rows);
+      if (rows.length < size) break;
+    }
+    return all.map((r) => {
+      const c: Row | undefined = [r.appointment_costs].flat()[0] ?? undefined;
+      return {
+        id: r.id,
+        staffId: r.staff_id,
+        serviceId: r.service_id,
+        customerName: r.customer_name,
+        startsAt: r.starts_at,
+        priceCents: r.price_cents,
+        cost: c
+          ? { chargedCents: c.charged_cents, feeCents: c.fee_cents, commissionCents: c.commission_cents }
+          : null,
+      };
+    });
+  }
+
+  async listExpenses(mes: string): Promise<ExpenseRow[]> {
+    const rows = unwrap(
+      await this.db
+        .from("expenses")
+        .select("*")
+        .eq("tenant_id", this.tenantId)
+        .gte("spent_on", `${mes}-01`)
+        .lt("spent_on", `${mudarMes(mes, 1)}-01`)
+        .is("canceled_at", null)
+        .order("spent_on", { ascending: false }),
+    );
+    return rows.map((r: Row) => ({
+      id: r.id,
+      recurringId: r.recurring_id,
+      spentOn: r.spent_on,
+      category: r.category,
+      description: r.description,
+      amountCents: r.amount_cents,
+      paymentMethod: r.payment_method,
+    }));
+  }
+
+  async addExpense(input: Omit<ExpenseRow, "id">) {
+    unwrap(
+      await this.db.from("expenses").insert({
+        tenant_id: this.tenantId,
+        recurring_id: input.recurringId,
+        spent_on: input.spentOn,
+        category: input.category,
+        description: input.description,
+        amount_cents: input.amountCents,
+        payment_method: input.paymentMethod,
+      }),
+    );
+  }
+
+  async cancelExpense(id: string) {
+    unwrap(await this.db.rpc("cancel_expense", { p_id: id }));
+  }
+
+  async listRecurring(): Promise<RecurringRow[]> {
+    const rows = unwrap(
+      await this.db.from("recurring_expenses").select("*").eq("tenant_id", this.tenantId).order("due_day").order("name"),
+    );
+    return rows.map((r: Row) => ({
+      id: r.id,
+      name: r.name,
+      category: r.category,
+      amountCents: r.amount_cents,
+      dueDay: r.due_day,
+      active: r.active,
+      createdMonth: new Date(r.created_at).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7),
+    }));
+  }
+
+  async saveRecurring(id: string | null, input: Omit<RecurringRow, "id" | "createdMonth">) {
+    const row = {
+      name: input.name,
+      category: input.category,
+      amount_cents: input.amountCents,
+      due_day: input.dueDay,
+      active: input.active,
+    };
+    if (id) {
+      unwrapChanged(
+        await this.db.from("recurring_expenses").update(row).eq("id", id).eq("tenant_id", this.tenantId).select("id"),
+      );
+    } else {
+      unwrap(await this.db.from("recurring_expenses").insert({ ...row, tenant_id: this.tenantId }));
+    }
+  }
+
+  async listMembershipPayments(mes: string): Promise<MembershipPaymentRow[]> {
+    const rows = unwrap(
+      await this.db
+        .from("membership_payments")
+        .select("*, customer_memberships(customers(full_name))")
+        .eq("tenant_id", this.tenantId)
+        .eq("ref_month", `${mes}-01`)
+        .is("canceled_at", null)
+        .order("paid_on"),
+    );
+    return rows.map((r: Row) => ({
+      id: r.id,
+      membershipId: r.customer_membership_id,
+      customerName: r.customer_memberships?.customers?.full_name ?? "",
+      staffId: r.staff_id,
+      paidOn: r.paid_on,
+      paymentMethod: r.payment_method,
+      amountCents: r.amount_cents,
+      feeCents: r.fee_cents,
+      commissionCents: r.commission_cents,
+    }));
+  }
+
+  async receiveMembershipPayment(input: {
+    membershipId: string;
+    mes: string;
+    amountCents: number;
+    paymentMethod: Forma;
+    paidOn: string;
+    staffId: string | null;
+  }) {
+    unwrap(
+      await this.db.rpc("receive_membership_payment", {
+        p_membership: input.membershipId,
+        p_month: `${input.mes}-01`,
+        p_amount: input.amountCents,
+        p_payment: input.paymentMethod,
+        p_paid_on: input.paidOn,
+        p_staff: input.staffId,
+      }),
+    );
+  }
+
+  async cancelMembershipPayment(id: string) {
+    unwrap(await this.db.rpc("cancel_membership_payment", { p_id: id }));
   }
 }
