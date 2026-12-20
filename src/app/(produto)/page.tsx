@@ -410,13 +410,23 @@ function Cabecalho() {
             </a>
           ))}
         </nav>
-        <a
-          href="#cadastro"
-          className="hidden rounded-full bg-tinta px-5 py-2.5 font-semibold text-creme hover:bg-carvao lg:block"
-        >
-          Cadastrar barbearia
-        </a>
-        <MenuCelular />
+        <div className="flex items-center gap-2 sm:gap-3">
+          {/* Entrada única de cliente e equipe. Sem prefetch: é área com senha. */}
+          <Link
+            href="/entrar"
+            prefetch={false}
+            className="rounded-full px-3 py-2.5 font-semibold underline-offset-8 hover:underline sm:px-4"
+          >
+            Entrar
+          </Link>
+          <a
+            href="#cadastro"
+            className="hidden rounded-full bg-tinta px-5 py-2.5 font-semibold text-creme hover:bg-carvao lg:block"
+          >
+            Cadastrar barbearia
+          </a>
+          <MenuCelular />
+        </div>
       </div>
     </header>
   );
