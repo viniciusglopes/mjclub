@@ -1,0 +1,42 @@
+schema: spec-driven
+
+context: |
+  Idioma: toda a documentação é em português do Brasil. As palavras SHALL, MUST, WHEN e THEN
+  ficam em inglês porque o validador do OpenSpec depende delas.
+
+  Propósito: o MJClub (mjclub.com.br) é um SaaS de barbearia com clube de benefícios. Cada
+  barbearia tem um site em /<slug> com agendamento online e planos, e um painel da equipe em
+  /painel/<slug>. A MJ Barbearia é o primeiro tenant.
+
+  Stack: Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tailwind v4, zod,
+  Supabase (Postgres, Auth, Storage, RLS) e Three.js na abertura da página do produto.
+  Imagem Docker standalone em Node 22.
+
+  Papéis:
+  - Visitante: agenda e assina plano sem login.
+  - Cliente: entra em /entrar com celular ou CPF e confirma 4 números do outro dado.
+  - Equipe: dono (owner), gerente/recepção (manager) e barbeiro (barber), com e-mail e senha.
+  - Parceiro: empresa que oferece benefício e valida códigos.
+
+  Onde fica cada coisa:
+  - src/lib/db: site público, com service role, sempre filtrado por tenant_id.
+  - src/lib/painel: painel, com a sessão do usuário; quem decide é a RLS.
+  - src/lib/painel/custos.ts: contas puras da tela de Custos.
+  - supabase/migrations: schema, RLS e funções; supabase/tests: verificação em SQL.
+
+  Cuidados:
+  - Dinheiro sempre em centavos inteiros; datas e meses no horário de Brasília (-03:00).
+  - Preço, taxa e comissão são congelados no registro: mudar a tabela não muda o histórico.
+  - Nada se apaga pelo painel: desativa ou cancela (a grade semanal e os vínculos de serviço são regravados).
+  - Telefone e CPF são dados pessoais: barbeiro só vê mascarado e o gerente vê o CPF mascarado.
+  - SUPABASE_SERVICE_ROLE_KEY ignora a RLS: só no servidor, nunca com prefixo NEXT_PUBLIC_.
+  - Nunca escrever segredo nem dado pessoal real na documentação; citar só o nome da variável.
+
+rules:
+  proposal:
+    - Escrever em português e dizer quais papéis (dono, gerente, barbeiro, cliente) são afetados
+  specs:
+    - Descrever o comportamento real do código, não planos
+    - Todo requisito tem SHALL ou MUST e ao menos um cenário com WHEN e THEN
+  tasks:
+    - Incluir teste de isolamento entre barbearias e de papel quando mexer em tabela ou função do banco
