@@ -1,0 +1,4 @@
+# STATUS da documentação OpenSpec
+
+- 24/12/2026: openspec criado do zero (rotina noturna) a partir do código da branch claude/mjclub-saas-poc-vo6dg9 no commit 10b2916. Specs: site-produto, site-barbearia, agendamento-publico, clube-beneficios, acesso-cliente, painel-acesso-equipe, painel-operacao, painel-custos, plataforma-dados. Sem changes abertas. Dúvida: nenhum código cria sessão `staff`/`partner`, então /admin e /parceiro hoje sempre redirecionam para /entrar.
+- 25/12/2026: a branch claude/mjclub-saas-poc-vo6dg9 não tinha openspec/ (a versão de 24/12 ficou só na branch openspec/auto-2026-12-24, sem merge). Código igual ao de 24/12 (HEAD 10b2916, nenhum commit novo), então os 11 arquivos de 24/12 foram trazidos sem mudar o conteúdo, depois de conferir por amostra (versões do Next/React/zod, chave PAINEL_NO_AR, botão Entrar no topo, nenhuma sessão staff/partner criada). Criada a pasta changes/archive vazia. validate: 9 ok / 0 falha. Sem changes para arquivar.

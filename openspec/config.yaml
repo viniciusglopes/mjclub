@@ -1,0 +1,32 @@
+schema: spec-driven
+
+context: |
+  Língua: toda a documentação OpenSpec deste repositório é escrita em português do Brasil.
+
+  Propósito: MJCLUB (mjclub.com.br) é um SaaS para barbearias que junta agendamento
+  online (link direto, sem cadastro) e clube de benefícios (planos da barbearia e rede
+  de parceiros). A raiz do site é a página do produto MJClub; cada barbearia ativa
+  ganha o endereço /<slug> com site, agendamento e clube. A equipe da barbearia usa o
+  painel em /painel/<slug> (agenda, vendas, clientes, produtos, serviços, horários,
+  equipe, dados da barbearia e custos). Primeiro tenant: MJ Barbearia.
+
+  Stack: Next.js 16 (App Router, Server Actions, middleware), React 19, TypeScript,
+  Tailwind v4, zod. Banco Postgres no Supabase (RLS em todas as tabelas, funções
+  security definer para operações sensíveis, storage para fotos). Camada de dados
+  plugável em src/lib/db: driver `demo` (memória, seed em src/lib/db/seed.ts) quando
+  faltam SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY, driver `supabase` quando existem.
+  Painel da equipe fala com o Supabase pela sessão do usuário (SUPABASE_ANON_KEY) e
+  só usa service role para criar login e trocar senha. Deploy em container (Coolify,
+  Traefik) com sonda /api/health.
+
+  Papéis: visitante (site público), cliente/membro (entra por celular ou CPF, área
+  /minha-conta, ainda só da MJ), equipe da barbearia com papéis owner (dono),
+  manager (gerente/recepção) e barber (barbeiro), parceiro do clube (área legada
+  /parceiro), e interessado em contratar (formulário de lead na página do produto).
+
+  Cuidados: isolamento multi-tenant por tenant_id, conferido na aplicação e de novo
+  na RLS; preço sempre recalculado no servidor; telefone e CPF mascarados conforme o
+  papel; não documentar segredos nem dados pessoais reais (só nomes de variáveis);
+  rotas legadas (/entrar, /minha-conta, /admin, /parceiro) ainda pertencem ao tenant
+  legado (MJCLUB_TENANT_ID ou o tenant do seed). Horários sempre em America/Sao_Paulo
+  com offset fixo -03:00.
