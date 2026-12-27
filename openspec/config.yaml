@@ -1,0 +1,36 @@
+schema: spec-driven
+
+# Contexto do projeto (lido do código em 26/12/2026, branch claude/mjclub-saas-poc-vo6dg9)
+context: |
+  Língua: toda a documentação em português do Brasil.
+
+  Propósito: MJCLUB (mjclub.com.br) é um SaaS de barbearia + clube de benefícios.
+  A raiz do site é a página do produto (venda para barbearias, R$ 29,90 por usuário
+  da equipe, formulário de interesse). Cada barbearia tem um site em /<slug> com
+  agendamento online sem cadastro e vitrine do clube. A equipe usa o painel em
+  /painel/<slug> (agenda, vendas, clientes, horários, custos, produtos, serviços,
+  equipe e dados da barbearia). O primeiro tenant é a MJ Barbearia, que ainda é
+  dona das áreas legadas /entrar, /minha-conta, /admin e /parceiro.
+
+  Stack: Next.js 16 (App Router, Server Actions, middleware), React 19, TypeScript,
+  Tailwind v4, zod, three.js (cena 3D do site). Banco Postgres no Supabase com RLS
+  em todas as tabelas; Supabase Auth só para a equipe do painel. Camada de dados
+  plugável em src/lib/db: driver "demo" (memória, seed TypeScript) quando faltam
+  SUPABASE_URL/NEXT_PUBLIC_SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY; driver
+  "supabase" quando existem. Deploy em imagem Docker (Next standalone) no Coolify.
+
+  Papéis: visitante (site público), cliente/membro (sessão de cookie assinado da
+  POC, entra por celular ou CPF com confirmação), equipe da barbearia com papel
+  owner (Dono), manager (Gerente/recepção) e barber (Barbeiro), parceiro do clube
+  (área legada /parceiro) e acesso interno por Basic Auth em /admin e /parceiro.
+
+  Cuidados: nunca escrever segredo nem valor de variável de ambiente (citar só o
+  nome, ex.: POC_SESSION_SECRET, MJCLUB_ADMIN_USER). Não copiar dado pessoal de
+  cliente. Valores em centavos; horários no fuso de São Paulo (-03:00 fixo).
+  Regras sensíveis são reforçadas no banco (RLS, funções security definer) além
+  da aplicação. Specs descrevem o comportamento ATUAL do código, não roadmap.
+
+rules:
+  specs:
+    - Escrever em português, com SHALL/MUST nos requisitos
+    - Registrar a data e o commit quando acrescentar comportamento
