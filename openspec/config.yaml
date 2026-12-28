@@ -1,0 +1,41 @@
+schema: spec-driven
+
+context: |
+  Língua: português do Brasil em toda spec, change e tarefa.
+
+  Propósito: MJCLUB (mjclub.com.br) é um SaaS para barbearias que junta
+  agendamento online (link direto, sem cadastro), clube de benefícios (planos da
+  barbearia + rede de parceiros) e um painel da equipe (agenda, vendas, clientes,
+  produtos, custos). Primeiro tenant: MJ Barbearia. Cada barbearia tem o site
+  público em /<slug>; a raiz é a página do produto MJClub.
+
+  Stack: Next.js 16 (App Router, Server Actions, middleware), React 19,
+  TypeScript, Tailwind v4, zod, Supabase (Postgres + RLS + Auth + Storage),
+  three.js na cena 3D do site. Deploy em container (Dockerfile) no Coolify.
+  Camada de dados plugável em src/lib/db: driver `supabase` quando
+  SUPABASE_URL (ou NEXT_PUBLIC_SUPABASE_URL) e SUPABASE_SERVICE_ROLE_KEY existem,
+  senão driver `demo` em memória. O painel (/painel) usa a sessão do usuário
+  (SUPABASE_ANON_KEY) e a RLS é a barreira real.
+
+  Papéis:
+  - Visitante/cliente final: agenda, assina plano, entra por celular ou CPF.
+  - Equipe da barbearia (Supabase Auth, e-mail e senha): owner (Dono),
+    manager (Gerente/recepção), barber (Barbeiro).
+  - Parceiro: valida códigos de resgate (área legada /parceiro).
+  - Plataforma: recebe interesse de barbearias (leads).
+
+  Cuidados:
+  - Tudo é escopado por tenant_id; o tenant sai do slug da URL ou do login,
+    nunca de campo de formulário.
+  - Preço é sempre recalculado no servidor; valores congelados no registro
+    (agendamento, taxa, comissão).
+  - Telefone e CPF de cliente são mascarados conforme o papel.
+  - Áreas legadas (/entrar, /minha-conta, /admin, /parceiro) ainda pertencem só
+    ao tenant legado (MJCLUB_TENANT_ID).
+  - Nunca escrever segredo ou dado pessoal real na documentação; citar só o nome
+    da variável de ambiente.
+
+rules:
+  specs:
+    - Descrever o comportamento atual do código, não planos.
+    - Registrar a data quando acrescentar algo (ex.: "atualizado em DD/MM/AAAA a partir do commit abc1234").
