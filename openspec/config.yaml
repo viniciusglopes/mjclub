@@ -1,0 +1,38 @@
+schema: spec-driven
+
+# Contexto do projeto (lido do código em 31/12/2026, branch claude/mjclub-saas-poc-vo6dg9)
+context: |
+  Língua: toda a documentação OpenSpec é escrita em português do Brasil.
+
+  Propósito: MJCLUB (mjclub.com.br) é um SaaS de barbearia + clube de benefícios.
+  A raiz do site é a página do produto (vende o sistema para barbearias e recebe
+  interessados). Cada barbearia tem o próprio site em /<slug> com agendamento online
+  sem cadastro e o clube de assinatura. A equipe da barbearia usa o painel em
+  /painel/<slug> (agenda, vendas, clientes, produtos, serviços, equipe, horários,
+  dados da barbearia e custos). Primeiro tenant: MJ Barbearia (slug mjbarbearia).
+
+  Stack: Next.js 16 (App Router, Server Actions, output standalone), React 19,
+  TypeScript, Tailwind v4, zod, Supabase (Postgres + RLS, Auth, Storage), three.js
+  na cena 3D do site. Camada de dados plugável em src/lib/db: driver "demo" (memória,
+  seed em src/lib/db/seed.ts) ou "supabase" (service role, só no servidor), escolhido
+  pelas variáveis SUPABASE_URL (ou NEXT_PUBLIC_SUPABASE_URL) e SUPABASE_SERVICE_ROLE_KEY.
+  O painel usa a sessão do usuário (SUPABASE_ANON_KEY) para a RLS valer.
+  Deploy: imagem Docker no Coolify, health check em /api/health.
+
+  Papéis: visitante/cliente final (agenda e assina sem login; entra em "Minha conta"
+  por celular ou CPF com confirmação); membro do clube; equipe da barbearia com
+  papéis owner (Dono), manager (Gerente / recepção) e barber (Barbeiro); parceiro do
+  clube (valida códigos de resgate); interessado (lead da página do produto).
+
+  Cuidados: a sessão de cliente é um cookie assinado com POC_SESSION_SECRET, sem
+  senha nem OTP (não é autenticação real). /admin e /parceiro ficam atrás de Basic
+  Auth (MJCLUB_ADMIN_USER / MJCLUB_ADMIN_PASSWORD). Não há cobrança real: assinar o
+  clube ativa a assinatura sem gateway. Toda tabela de negócio tem tenant_id e RLS;
+  o tenant sai do slug a cada requisição, nunca de campo de formulário. Horários em
+  America/Sao_Paulo (offset fixo -03:00). Nunca documentar valores de variáveis,
+  chaves ou dados pessoais reais.
+
+rules:
+  specs:
+    - Escrever em português, descrevendo o comportamento atual confirmado no código.
+    - Citar só o NOME de variáveis de ambiente, nunca valores.
