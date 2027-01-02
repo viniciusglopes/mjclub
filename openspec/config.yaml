@@ -1,0 +1,43 @@
+schema: spec-driven
+
+context: |
+  Língua: toda a documentação em português do Brasil.
+
+  Propósito: MJCLUB (mjclub.com.br) é um SaaS para barbearias que junta
+  agendamento online sem cadastro, clube de benefícios (planos de assinatura
+  com desconto na barbearia e em parceiros) e, na fase 2, um painel de gestão
+  da equipe (agenda, serviços, horários, produtos, vendas, clientes, custos).
+  Primeiro tenant: MJ Barbearia. Cada barbearia mora em mjclub.com.br/<slug>.
+
+  Stack: Next.js 16 (App Router, Server Actions, middleware), React 19,
+  TypeScript, Tailwind v4, zod, Supabase (Postgres + RLS + Auth + Storage).
+  Camada de dados plugável em src/lib/db: driver `demo` (memória, semeado de
+  src/lib/db/seed.ts) quando faltam SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY, e
+  driver `supabase` quando existem. O painel (/painel) fala com o Supabase
+  com a sessão do usuário (SUPABASE_ANON_KEY) e depende da RLS.
+  Deploy em container (Dockerfile) com sonda em /api/health.
+
+  Papéis:
+  - Visitante / cliente final: agenda, assina plano, entra por celular ou CPF.
+  - Membro do clube: carteirinha, resgate de benefícios em parceiros.
+  - Equipe da barbearia no painel: owner (Dono), manager (Gerente/recepção),
+    barber (Barbeiro).
+  - Parceiro: valida códigos de resgate (área legado /parceiro).
+  - Áreas legado (/entrar, /minha-conta, /admin, /parceiro) ainda presas ao
+    tenant de MJCLUB_TENANT_ID (ou o do seed).
+
+  Cuidados:
+  - Nunca escrever segredo, valor de variável de ambiente ou dado pessoal
+    real nas specs; citar só o nome da variável.
+  - Isolamento multi-tenant é garantido no banco (RLS + triggers); o tenant
+    sempre sai do slug resolvido no servidor, nunca do formulário.
+  - Preço é sempre recalculado no servidor (src/lib/pricing.ts).
+  - Horários usam o fuso fixo de São Paulo (-03:00).
+  - A sessão do cliente (cookie assinado com POC_SESSION_SECRET) não é
+    autenticação forte; o painel usa Supabase Auth de verdade.
+  - Não há cobrança online: assinatura nasce ativa.
+
+rules:
+  specs:
+    - Descrever o comportamento atual do código, não planos nem roadmap.
+    - Registrar a data ao acrescentar algo (ex. "atualizado em DD/MM/AAAA").
